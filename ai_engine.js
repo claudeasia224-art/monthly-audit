@@ -728,8 +728,6 @@ BY DAY OF WEEK:\n`;
             if (typeof budgetAINarrative !== 'undefined')      window.budgetAINarrative      = plain;
             if (typeof budgetAINarrativePlain !== 'undefined') window.budgetAINarrativePlain = plain.replace(/<[^>]+>/g, ' ');
             if (typeof lastBudgetReportMonth !== 'undefined')  window.lastBudgetReportMonth  = getRefMonth();
-            const outEl = document.getElementById('budget-ai-output');
-            if (outEl) outEl.innerHTML = plain;
             if (card) card.style.display = '';
             const printEl = document.getElementById('print-ai-narrative');
             if (printEl) printEl.innerHTML = plain;
