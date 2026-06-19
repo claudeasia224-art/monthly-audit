@@ -6,7 +6,7 @@
  * FIX: llama3-70b-8192 was deprecated by Groq (HTTP 400).
  *      Now uses llama-3.3-70b-versatile.
  *
- * CACHE BUST: v4 - Force browser to reload this file (fixed syntax error)
+ * CACHE BUST: v5 - Force browser to reload this file (removed old AI system conflict)
  *
  * Overrides: window.runAIAnalysis, window.runBudgetAIReview, window.saveReportAsPDF
  * New:       window.initAITab (called by switchTab when tab-ai opens)
@@ -129,7 +129,7 @@ STRUCTURE YOUR RESPONSE with these exact HTML comment markers so the app can par
             const allocated = income * (pct / 100);
             const spent     = (typeof getCategorySpent === 'function')
                 ? getCategorySpent(cat, month)
-                : ((actualSpentByMonth || {})[month] || {})[cat] || 0;
+                : 0;
             return { cat, pct, allocated, spent, variance: allocated - spent };
         });
     }

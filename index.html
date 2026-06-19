@@ -1459,81 +1459,7 @@
 
         <!-- ══════════════════ AI ANALYSIS ══════════════════ -->
         <div id="tab-ai" class="tab-content">
-            <div class="page-header">
-                <div class="page-title">AI Financial Analysis</div>
-                <div class="page-sub">Get a detailed, personalized analysis of your spending patterns.</div>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 300px;gap:20px;">
-                <div class="gap-col">
-                    <!-- Settings card -->
-                    <div class="card">
-                        <div class="card-header"><span class="card-title">Analysis Settings</span></div>
-                        <div style="padding:20px;display:flex;flex-direction:column;gap:14px;">
-                            <div>
-                                <label class="sidebar-label" style="color:var(--text-muted);">Analysis Focus</label>
-                                <select id="ai-focus" class="field">
-                                    <option value="full">Full Monthly Audit</option>
-                                    <option value="savings">Savings Opportunities</option>
-                                    <option value="budget">Budget Compliance</option>
-                                    <option value="trends">Spending Trends</option>
-                                    <option value="anomalies">Unusual Transactions</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="sidebar-label" style="color:var(--text-muted);">Custom Question (optional)</label>
-                                <input type="text" id="ai-question" class="field" placeholder="e.g. Where am I overspending vs last month?">
-                            </div>
-                            <button class="btn btn-blue" onclick="runAIAnalysis()" id="ai-run-btn" style="align-self:flex-start;">
-                                <i class="fas fa-sparkles"></i> Generate Analysis
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Loading -->
-                    <div id="ai-loading" style="display:none;text-align:center;padding:48px;">
-                        <div class="spinner" style="margin:0 auto 16px;"></div>
-                        <div style="font-size:14px;font-weight:300;">Analysing your financial data…</div>
-                        <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Building insights from your transactions</div>
-                    </div>
-
-                    <!-- Output -->
-                    <div class="card" id="ai-output-card" style="display:none;">
-                        <div class="card-header">
-                            <span class="card-title"><i class="fas fa-sparkles" style="color:var(--gold);margin-right:6px;"></i>Analysis Result</span>
-                            <button class="btn btn-outline" onclick="copyAIResult()" style="font-size:12px;"><i class="fas fa-copy"></i> Copy</button>
-                        </div>
-                        <div style="padding:20px;font-size:13.5px;line-height:1.8;color:var(--text);" id="ai-output-text"></div>
-                    </div>
-
-                    <!-- Auditor -->
-                    <div class="card" id="ai-auditor-card">
-                        <div class="card-header" style="justify-content:space-between; align-items:center;">
-                            <span class="card-title"><i class="fas fa-shield-halved" style="color:var(--blue-light);margin-right:6px;"></i>Integrity & System Auditor</span>
-                            <button class="btn btn-outline" onclick="runSystemAudit()" style="font-size:11px; padding:4px 8px;" id="ai-audit-btn">
-                                <i class="fas fa-play"></i> Run Audit
-                            </button>
-                        </div>
-                        <div style="padding:16px;font-size:12px;color:var(--text-muted);" id="ai-auditor-log">
-                            <em>System auditor runs quietly in the background. No critical issues detected recently.</em>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Sidebar stats -->
-                <div class="gap-col">
-                    <div class="card">
-                        <div class="card-header"><span class="card-title">Data Summary</span></div>
-                        <div style="padding:16px;display:flex;flex-direction:column;gap:10px;" id="ai-data-summary">
-                            <div style="text-align:center;color:var(--text-dim);font-size:13px;padding:24px;">Load data to see summary</div>
-                        </div>
-                    </div>
-                    <div class="ai-panel" style="padding:16px;">
-                        <div style="font-size:12px;color:var(--blue-light);font-weight:400;margin-bottom:8px;"><i class="fas fa-lock" style="margin-right:5px;"></i>Privacy</div>
-                        <p style="font-size:12px;color:var(--text-muted);line-height:1.6;">Your transaction data is summarized locally. Only aggregated numbers and categories are used for analysis — no raw PDF data leaves your machine.</p>
-                    </div>
-                </div>
-            </div>
+            <!-- AI tab content is dynamically generated by ai_engine.js -->
         </div>
 
     </div><!-- /main-content -->
@@ -2268,166 +2194,7 @@
         });
     };
 
-    // ── AI Analysis ──
-    window.runAIAnalysis = async () => {
-        if (!appData) {
-            alert('Please load financial data first (run the launcher to parse your PDFs).');
-            return;
-        }
-        const focus = document.getElementById('ai-focus').value;
-        const question = document.getElementById('ai-question').value.trim();
-        const s = appData.combined_summary;
-
-        document.getElementById('ai-output-card').style.display = 'none';
-        document.getElementById('ai-loading').style.display = 'block';
-        document.getElementById('ai-run-btn').disabled = true;
-
-        const GROQ_API_KEY = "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";
-        
-        const topCats = Object.entries(s.categories_out || {}).sort((a,b)=>b[1]-a[1]).slice(0,5);
-        const topMerch = (s.top_merchants||[]).slice(0,5);
-        
-        let prompt = `You are an expert financial advisor AI analyzing a user's M-PESA statement.\n`;
-        
-        if (focus === 'Budget Review') {
-            const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
-            const selectedMonth = document.getElementById('budget-month-select')?.value || '';
-            const spentThisMonth = spentByMonthCache[selectedMonth] || {};
-            
-            const budgetDetails = Object.entries(budgetConfig).map(([c, cfg]) => {
-                const alloc = income * (cfg.pct / 100);
-                const sp = spentThisMonth[c] || 0;
-                return `- ${c}: Budgeted KES ${alloc.toFixed(2)}, Actual Spent KES ${sp.toFixed(2)}`;
-            }).join('\n');
-            
-            prompt += `The user is asking for a Budget Review for the specific month of ${selectedMonth}.
-Monthly Income: KES ${income}
-Budget vs Actual Spending:
-${budgetDetails}
-
-Please provide a concise, helpful, and professional financial analysis based on this specific month's budget vs actual data. Highlight areas where they came under or over budget. Format the response using HTML tags for styling (e.g. <strong>, <ul>, <li>, <br>) so it renders nicely in a web dashboard. Do not include markdown like \`\`\`html. Keep it under 3 paragraphs or bullet points.`;
-            
-            if (question) {
-                prompt += `\n\nThe user specifically asks: "${question}"\n`;
-            }
-        } else {
-            prompt += `Here is the user's all-time data summary:
-- Total Money In: KES ${s.total_in}
-- Total Money Out: KES ${s.total_out}
-- Net Cash Flow: KES ${s.net}
-- Top Spending Categories: ${JSON.stringify(topCats)}
-- Top Merchants: ${JSON.stringify(topMerch)}
-
-Focus of analysis: ${focus}.
-`;
-            if (question) {
-                prompt += `The user specifically asks: "${question}"\n\n`;
-            }
-            prompt += `Please provide a concise, helpful, and professional financial analysis based on this data. Format the response using HTML tags for styling (e.g. <strong>, <ul>, <li>, <br>) so it renders nicely in a web dashboard. Do not include markdown like \`\`\`html. Keep it under 3 paragraphs or bullet points.`;
-        }
-
-
-        const outputEl   = document.getElementById('ai-output-text');
-        const outputCard = document.getElementById('ai-output-card');
-
-        // Reveal card immediately so the stream is visible as it arrives
-        outputEl.innerHTML = '';
-        outputCard.style.display = 'block';
-
-        try {
-            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-                method: "POST",
-                headers: {
-                    "Authorization": `Bearer ${GROQ_API_KEY}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    model: "llama3-70b-8192",
-                    messages: [{ "role": "user", "content": prompt }],
-                    temperature: 0.7,
-                    stream: true
-                })
-            });
-
-            if (!res.ok) {
-                const errJson = await res.json().catch(() => ({}));
-                throw new Error(errJson?.error?.message || `HTTP ${res.status}`);
-            }
-
-            const reader   = res.body.getReader();
-            const decoder  = new TextDecoder('utf-8');
-            let   buffer   = '';
-            let   fullText = '';
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-
-                const lines = buffer.split('\n');
-                buffer = lines.pop(); // hold incomplete line for next chunk
-
-                for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (!trimmed || trimmed === 'data: [DONE]') continue;
-                    if (!trimmed.startsWith('data:')) continue;
-                    try {
-                        const json  = JSON.parse(trimmed.slice(5).trim());
-                        const delta = json?.choices?.[0]?.delta?.content;
-                        if (delta) {
-                            fullText += delta;
-                            const rendered = fullText
-                                .replace(/^```html\s*/i, '')
-                                .replace(/^```\s*/, '')
-                                .replace(/```\s*$/, '');
-                            outputEl.innerHTML = rendered +
-                                '<span style="display:inline-block;width:8px;height:14px;background:var(--blue-light);' +
-                                'margin-left:2px;animation:blink 1s step-end infinite;vertical-align:text-bottom;"></span>';
-                        }
-                    } catch (_) { /* malformed SSE chunk — skip */ }
-                }
-            }
-
-            // Final render: remove cursor, add timestamp footer
-            const finalText = fullText
-                .replace(/^```html\s*/i, '')
-                .replace(/^```\s*/, '')
-                .replace(/```\s*$/, '');
-            outputEl.innerHTML = finalText +
-                `<div style="font-size:11px;color:var(--text-dim);border-top:1px solid var(--border);
-                             padding-top:10px;margin-top:16px;">
-                    AI analysis via Groq (streamed) · ${new Date().toLocaleString()}
-                </div>`;
-
-        } catch (e) {
-            outputEl.innerHTML =
-                `<div style="color:var(--red);display:flex;align-items:center;gap:8px;">
-                    <i class="fas fa-exclamation-circle"></i>
-                    <span>Error: ${e.message}</span>
-                </div>
-                <div style="font-size:11px;color:var(--text-dim);margin-top:8px;">
-                    Check your Groq API key and internet connection, then try again.
-                </div>`;
-        } finally {
-            document.getElementById('ai-loading').style.display = 'none';
-            document.getElementById('ai-run-btn').disabled = false;
-        }
-    };
-
-    window.copyAIResult = () => {
-        const text = document.getElementById('ai-output-text').innerText;
-        navigator.clipboard.writeText(text).then(() => {
-            const btn = document.querySelector('[onclick="copyAIResult()"]');
-            const orig = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
-            setTimeout(() => { btn.innerHTML = orig; }, 1800);
-        });
-    };
-
-    const updateAIDataSummary = () => {
-        const div = document.getElementById('ai-data-summary');
-        if (!appData) return;
-        const s = appData.combined_summary;
+    // ── AI Analysis (handled by ai_engine.js) ──
         const months = Object.keys(s.monthly || {}).sort();
         div.innerHTML = `
             <div class="stat-box">
@@ -3388,6 +3155,29 @@ const initCategoryRules = (rawBudgets) => {
                     <div class="verify-item">
                         <div class="verify-icon ok"><i class="fas fa-shield-check"></i></div>
                         <div class="verify-text">Categories mapped successfully. No anomalous data detected.</div>
+                    </div>
+                `;
+                badge.className = 'badge badge-green';
+                badge.innerText = 'Verified';
+            }
+        }, 1900);
+    }
+
+    // ── Boot ──
+    window.addEventListener('DOMContentLoaded', () => {
+        loadData();
+        try {
+            const savedTab = sessionStorage.getItem('findash_active_tab');
+            if (savedTab) {
+                const navEl = document.getElementById(savedTab.replace('tab-', 'nav-'));
+                switchTab(savedTab, navEl);
+            }
+        } catch(e) {}
+    });
+</script>
+<script src="ai_engine.js?v=5"></script>
+</body>
+</html>
                     </div>
                 `;
                 badge.className = 'badge badge-green';

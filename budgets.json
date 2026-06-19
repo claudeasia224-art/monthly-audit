@@ -95,7 +95,8 @@
       "safaricom",
       "top-up",
       "airtel",
-      "customer bundle purchase"
+      "customer bundle purchase",
+      "customer bundle purchase to 826915safaricom offers by - 07**"
     ],
     "Transfer and Payment Charges": [
       "transfer of funds charge",
@@ -103,13 +104,16 @@
       "pay merchant charge",
       "withdrawal charge",
       "charge",
-      "transfer charge"
+      "transfer charge",
+      "customer transfer of funds charge"
     ],
     "Other": [
       "makena doris",
       "namaloba",
       "kathomi",
-      "harrison"
+      "harrison",
+      "namaloba wanyonyi",
+      "kathomi gitari"
     ]
   }
 }
