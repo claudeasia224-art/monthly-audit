@@ -6,7 +6,7 @@
  * FIX: llama3-70b-8192 was deprecated by Groq (HTTP 400).
  *      Now uses llama-3.3-70b-versatile.
  *
- * CACHE BUST: v6 - Force browser to reload this file (restored auditor module)
+ * CACHE BUST: v8 - Force browser to reload this file (added budget config save to clarifications)
  *
  * Overrides: window.runAIAnalysis, window.runBudgetAIReview, window.saveReportAsPDF
  * New:       window.initAITab (called by switchTab when tab-ai opens)

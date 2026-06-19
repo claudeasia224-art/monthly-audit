@@ -1605,7 +1605,6 @@
         if (el) el.classList.add('active');
 
         if (tabId === 'tab-dashboard') window.dispatchEvent(new Event('resize'));
-        if (tabId === 'tab-ai') updateAIDataSummary();
 
         // Persist active tab
         try { sessionStorage.setItem('findash_active_tab', tabId); } catch(e) {}
@@ -3149,6 +3148,11 @@ const initCategoryRules = (rawBudgets) => {
                 switchTab(savedTab, navEl);
             }
         } catch(e) {}
+    });
+</script>
+<script src="ai_engine.js?v=8"></script>
+</body>
+</html>
     });
 </script>
 <script src="ai_engine.js?v=7"></script>
