@@ -2966,6 +2966,8 @@ const initCategoryRules = (rawBudgets) => {
                 const s = computeSummary(txns);
                 effectiveData = { all_transactions: txns, combined_summary: s, accounts: data.accounts };
                 appData = effectiveData;
+            } else {
+                appData = data;
             }
 
             // Animate KPIs
@@ -3227,10 +3229,14 @@ const initCategoryRules = (rawBudgets) => {
             saveCategoryRules();
         }
 
+        // Always save the full original dataset, not the filtered view
+        // Merge any category/clarification updates from current view into full dataset
+        const dataToSave = originalAppData || appData;
+        
         fetch('/api/save-data', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(appData)
+            body: JSON.stringify(dataToSave)
         })
         .then(r => r.json())
         .then(res => {
