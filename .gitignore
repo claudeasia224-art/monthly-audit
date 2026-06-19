@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pdf_manifest.json
+parse_out.txt
+test_out.txt
+temp.js

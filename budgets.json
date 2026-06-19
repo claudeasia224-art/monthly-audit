@@ -1,0 +1,102 @@
+{
+  "categories": {
+    "Rent": {
+      "pct": 43,
+      "limit": 35000
+    },
+    "Food": {
+      "pct": 15,
+      "limit": 15000
+    },
+    "Electricity": {
+      "pct": 5,
+      "limit": 5000
+    },
+    "Internet": {
+      "pct": 4.5,
+      "limit": 3000
+    },
+    "Water": {
+      "pct": 5,
+      "limit": 2000
+    },
+    "Savings": {
+      "pct": 15,
+      "limit": 0
+    },
+    "Transport": {
+      "pct": 5,
+      "limit": 5000
+    },
+    "Other": {
+      "pct": 3.5,
+      "limit": 0
+    },
+    "Airtime": {
+      "pct": 2,
+      "limit": 0
+    },
+    "Transfer and Payment Charges": {
+      "pct": 2.0,
+      "limit": 0
+    }
+  },
+  "monthly_income": 70000,
+  "manual_spent": {
+    "2026-06": {
+      "Rent": 30000,
+      "Internet": 3000,
+      "Electricity": 0,
+      "Food": 10000
+    }
+  },
+  "category_rules": {
+    "Rent": [
+      "whitelotus",
+      "prime bank",
+      "primebank"
+    ],
+    "Water": [
+      "water"
+    ],
+    "Electricity": [
+      "kplc",
+      "kenya power",
+      "tokens"
+    ],
+    "Internet": [
+      "zuku",
+      "safaricom home",
+      "jtl",
+      "faiba"
+    ],
+    "Food": [
+      "naivas",
+      "carrefour",
+      "quickmart",
+      "chandarana",
+      "cleanshelf"
+    ],
+    "Fuel": [
+      "total energies",
+      "shell",
+      "turkwel",
+      "rubis"
+    ],
+    "Income": [
+      "business payment",
+      "funds received",
+      "salary",
+      "pesa pap"
+    ],
+    "Airtime": [
+      "airtime"
+    ],
+    "Transfer and Payment Charges": [
+      "transfer of funds charge",
+      "pay bill charge",
+      "pay merchant charge",
+      "withdrawal charge"
+    ]
+  }
+}
