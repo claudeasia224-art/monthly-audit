@@ -6,7 +6,7 @@
  * FIX: llama3-70b-8192 was deprecated by Groq (HTTP 400).
  *      Now uses llama-3.3-70b-versatile.
  *
- * CACHE BUST: v3 - Force browser to reload this file
+ * CACHE BUST: v4 - Force browser to reload this file (fixed syntax error)
  *
  * Overrides: window.runAIAnalysis, window.runBudgetAIReview, window.saveReportAsPDF
  * New:       window.initAITab (called by switchTab when tab-ai opens)
