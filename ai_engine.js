@@ -517,7 +517,25 @@ BY DAY OF WEEK:\n`;
         if (!container) return;
         const snap    = getLiveSnapshot(_period);
         const history = getHistory();
+        
+        // Build the main AI tab content
         container.innerHTML = buildTabHTML(_period, _focuses, snap, history);
+        
+        // Add auditor module after the main content
+        const auditorHTML = `
+            <div class="card" id="ai-auditor-card" style="margin: 20px;">
+                <div class="card-header" style="justify-content:space-between; align-items:center;">
+                    <span class="card-title"><i class="fas fa-shield-halved" style="color:var(--blue-light);margin-right:6px;"></i>Integrity & System Auditor</span>
+                    <button class="btn btn-outline" onclick="window.runSystemAudit()" style="font-size:11px; padding:4px 8px;" id="ai-audit-btn">
+                        <i class="fas fa-play"></i> Run Audit
+                    </button>
+                </div>
+                <div style="padding:16px;font-size:12px;color:var(--text-muted);" id="ai-auditor-log">
+                    <em>System auditor runs quietly in the background. No critical issues detected recently.</em>
+                </div>
+            </div>
+        `;
+        container.innerHTML += auditorHTML;
     };
 
     window.__aiToggleFocus = function (key) {

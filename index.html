@@ -2195,30 +2195,6 @@
     };
 
     // ── AI Analysis (handled by ai_engine.js) ──
-        const months = Object.keys(s.monthly || {}).sort();
-        div.innerHTML = `
-            <div class="stat-box">
-                <div class="stat-label">Total Transactions</div>
-                <div style="font-size:18px;font-weight:400;font-family:'JetBrains Mono';">${s.transaction_count.toLocaleString()}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Date Range</div>
-                <div style="font-size:12px;font-weight:300;">${months[0] || '–'} → ${months[months.length-1] || '–'}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Money In</div>
-                <div style="font-size:14px;font-weight:400;color:var(--green);">${formatMoney(s.total_in)}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Money Out</div>
-                <div style="font-size:14px;font-weight:400;color:var(--red);">${formatMoney(s.total_out)}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Categories</div>
-                <div style="font-size:14px;font-weight:400;">${Object.keys(s.categories_out || {}).length}</div>
-            </div>
-        `;
-    };
 
     // ── Print Report ──
     window.openPrintReport = () => {
