@@ -3178,25 +3178,6 @@ const initCategoryRules = (rawBudgets) => {
 <script src="ai_engine.js?v=6"></script>
 </body>
 </html>
-                    </div>
-                `;
-                badge.className = 'badge badge-green';
-                badge.innerText = 'Verified';
-            }
-        }, 1900);
-    }
-
-    // ── Boot ──
-    window.addEventListener('DOMContentLoaded', () => {
-        loadData();
-        try {
-            const savedTab = sessionStorage.getItem('findash_active_tab');
-            if (savedTab) {
-                const navEl = document.getElementById(savedTab.replace('tab-', 'nav-'));
-                switchTab(savedTab, navEl);
-            }
-        } catch(e) {}
-    });
 </script>
 <script src="ai_engine.js?v=4"></script>
 </body>
