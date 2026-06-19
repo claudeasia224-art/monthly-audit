@@ -191,6 +191,13 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 pass
 
         elif self.path == '/api/budgets':
+            content_length = int(self.headers.get('Content-Length', 0))
+            if content_length == 0:
+                self.send_response(400)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": "Empty request body"}).encode('utf-8'))
+                return
 
             post_data = self.rfile.read(content_length)
             

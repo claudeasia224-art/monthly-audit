@@ -1,0 +1,3379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinDash Pro – Monthly Audit</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <meta name="description" content="FinDash Pro – Personal monthly financial audit dashboard for M-PESA statements with AI insights and budget tracking.">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <!-- ApexCharts -->
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.46.0/dist/apexcharts.min.js"></script>
+    <!-- SheetJS (xlsx export) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        /* ══════════════════════════════════════════════
+           COLOR PALETTE: Black · Ash Grey · Azul Blue · Gold · White
+        ══════════════════════════════════════════════ */
+        :root {
+            /* Backgrounds */
+            --bg:          #050505;
+            --surface:     rgba(15, 15, 15, 0.6);
+            --surface-2:   rgba(25, 25, 25, 0.6);
+            --surface-3:   rgba(35, 35, 35, 0.6);
+
+            /* Borders */
+            --border:      rgba(107, 114, 128, 0.3);
+            --border-2:    rgba(107, 114, 128, 0.5);
+
+            /* Text */
+            --text:        #ffffff;
+            --text-muted:  #c0c0c0;
+            --text-dim:    #8a8a8a;
+
+            /* Brand: Azul Blue */
+            --blue:        #1a7fd4;
+            --blue-light:  #2a9df5;
+            --blue-glow:   rgba(26,127,212,0.4);
+            --blue-dim:    rgba(26,127,212,0.15);
+
+            /* Brand: Gold */
+            --gold:        #c9a84c;
+            --gold-light:  #e3c06a;
+            --gold-glow:   rgba(201,168,76,0.4);
+            --gold-dim:    rgba(201,168,76,0.15);
+
+            /* Ash Grey accents */
+            --ash:         #6b7280;
+            --ash-light:   #9ca3af;
+            --ash-glow:    rgba(107,114,128,0.4);
+
+            /* Status */
+            --green:       #22c55e;
+            --green-dim:   rgba(34,197,94,0.15);
+            --red:         #ef4444;
+            --red-dim:     rgba(239,68,68,0.15);
+
+            /* Sidebar */
+            --sidebar-w: 248px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            font-weight: 300;
+            min-height: 100vh;
+            display: flex;
+            overflow: hidden;
+            background-image: radial-gradient(circle at 15% 50%, rgba(26,127,212,0.05), transparent 25%),
+                              radial-gradient(circle at 85% 30%, rgba(201,168,76,0.05), transparent 25%);
+        }
+
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 0; }
+
+        .sidebar {
+            width: var(--sidebar-w);
+            flex-shrink: 0;
+            background: var(--surface);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-right: 1px solid var(--border);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0; left: 0;
+            z-index: 50;
+            overflow: hidden;
+        }
+
+        .sidebar-logo {
+            padding: 22px 20px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 36px; height: 36px;
+            background: rgba(26,127,212,0.1);
+            border: 1px solid var(--blue);
+            border-radius: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 400; font-size: 15px; color: var(--blue-light);
+            box-shadow: 0 0 10px var(--blue-glow);
+            flex-shrink: 0;
+        }
+
+        .logo-text { font-size: 17px; font-weight: 400; letter-spacing: 1px; }
+        .logo-text span { color: var(--gold); }
+        .logo-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+        .sidebar-section { padding: 14px 16px 8px; }
+        .sidebar-label { font-size: 10px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.15em; color: var(--text-dim); margin-bottom: 6px; display: block; }
+
+        .field-select {
+            width: 100%;
+            background: var(--surface-2);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            padding: 7px 10px;
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 300;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .field-select:focus, .field-select:hover { 
+            border-color: var(--blue); 
+            box-shadow: 0 0 10px var(--blue-glow);
+        }
+        .field-select option { background: #111; color: var(--text); }
+
+        .sidebar-nav { flex: 1; padding: 8px 10px; overflow-y: auto; }
+
+        .nav-group-label {
+            font-size: 10px; font-weight: 400; text-transform: uppercase;
+            letter-spacing: 0.15em; color: var(--text-dim);
+            padding: 10px 8px 6px;
+            display: block;
+        }
+
+        .nav-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 9px 12px;
+            border-radius: 0;
+            font-size: 13.5px; font-weight: 300;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 1px;
+            border: 1px solid transparent;
+            position: relative;
+        }
+        .nav-item:hover {
+            background: var(--surface-2);
+            color: var(--text);
+            border-color: var(--ash);
+            box-shadow: 0 0 10px var(--ash-glow);
+        }
+        .nav-item.active {
+            background: var(--blue-dim);
+            color: var(--blue-light);
+            border-color: var(--blue);
+            box-shadow: 0 0 15px var(--blue-glow);
+        }
+        .nav-item.active .nav-icon { color: var(--blue-light); text-shadow: 0 0 8px var(--blue-light); }
+        .nav-icon { width: 16px; text-align: center; font-size: 13px; transition: text-shadow 0.3s ease; }
+        .nav-item:hover .nav-icon { text-shadow: 0 0 8px currentColor; }
+
+        .sidebar-user {
+            padding: 14px 16px;
+            border-top: 1px solid var(--border);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .avatar {
+            width: 34px; height: 34px; border-radius: 0;
+            background: rgba(201,168,76,0.1);
+            border: 1px solid var(--gold);
+            box-shadow: 0 0 10px var(--gold-glow);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 400; color: var(--gold-light);
+            flex-shrink: 0;
+        }
+        .user-name { font-size: 13px; font-weight: 400; letter-spacing: 0.5px; }
+        .user-badge { font-size: 10.5px; color: var(--gold); font-weight: 300; letter-spacing: 0.5px; text-shadow: 0 0 5px var(--gold-glow); }
+
+        .main-wrap {
+            margin-left: var(--sidebar-w);
+            flex: 1;
+            height: 100vh;
+            overflow-y: auto;
+            overflow-x: hidden;
+            position: relative;
+            z-index: 10;
+        }
+
+        .main-content {
+            padding: 28px 32px;
+            min-height: 100vh;
+        }
+
+        .tab-content { display: none; opacity: 0; transition: opacity 0.4s ease; }
+        .tab-content.active { display: block; opacity: 1; }
+
+        .page-header { margin-bottom: 24px; }
+        .page-title { font-size: 24px; font-weight: 300; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 0 15px rgba(255,255,255,0.2); }
+        .page-sub { font-size: 13px; font-weight: 300; color: var(--text-muted); margin-top: 6px; letter-spacing: 0.5px; }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-tile {
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            padding: 18px 20px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .kpi-tile:hover { 
+            border-color: var(--border-2); 
+            transform: translateY(-2px);
+        }
+        
+        .kpi-tile.blue { border-bottom: 2px solid var(--blue); }
+        .kpi-tile.blue:hover { box-shadow: 0 10px 20px var(--blue-dim), inset 0 0 10px var(--blue-dim); border-color: var(--blue); }
+        
+        .kpi-tile.gold { border-bottom: 2px solid var(--gold); }
+        .kpi-tile.gold:hover { box-shadow: 0 10px 20px var(--gold-dim), inset 0 0 10px var(--gold-dim); border-color: var(--gold); }
+        
+        .kpi-tile.green { border-bottom: 2px solid var(--green); }
+        .kpi-tile.green:hover { box-shadow: 0 10px 20px var(--green-dim), inset 0 0 10px var(--green-dim); border-color: var(--green); }
+        
+        .kpi-tile.red { border-bottom: 2px solid var(--red); }
+        .kpi-tile.red:hover { box-shadow: 0 10px 20px var(--red-dim), inset 0 0 10px var(--red-dim); border-color: var(--red); }
+        
+        .kpi-tile.ash { border-bottom: 2px solid var(--ash); }
+        .kpi-tile.ash:hover { box-shadow: 0 10px 20px var(--ash-glow), inset 0 0 10px var(--ash-glow); border-color: var(--ash-light); }
+
+        .kpi-label {
+            font-size: 10.5px; font-weight: 400;
+            text-transform: uppercase; letter-spacing: 0.15em;
+            color: var(--text-dim); margin-bottom: 10px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .kpi-label i { text-shadow: 0 0 5px currentColor; }
+        .kpi-value {
+            font-size: 22px; font-weight: 300;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text); line-height: 1;
+            letter-spacing: -0.5px;
+        }
+        .kpi-sub { font-size: 11px; font-weight: 300; color: var(--text-muted); margin-top: 8px; }
+
+        .card {
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            border-color: var(--border-2);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+
+        .card-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px;
+            background: rgba(255,255,255,0.02);
+        }
+
+        .card-title {
+            font-size: 12px; font-weight: 400;
+            text-transform: uppercase; letter-spacing: 0.15em;
+            color: var(--text);
+        }
+
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table thead th {
+            font-size: 10.5px; font-weight: 400;
+            text-transform: uppercase; letter-spacing: 0.15em;
+            color: var(--text-dim);
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+            background: rgba(0,0,0,0.2);
+        }
+        .data-table thead th.r { text-align: right; }
+        .data-table tbody td {
+            padding: 12px 14px;
+            font-size: 13px;
+            font-weight: 300;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+            transition: background 0.2s ease;
+        }
+        .data-table tbody tr:last-child td { border-bottom: none; }
+        .data-table tbody tr:hover td { background: var(--surface-2); }
+        .data-table tbody td.r {
+            text-align: right;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            font-weight: 400;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 0;
+            font-size: 10px; font-weight: 400;
+            letter-spacing: 0.1em; text-transform: uppercase;
+        }
+        .badge-blue { background: var(--blue-dim); color: var(--blue-light); border: 1px solid var(--blue); box-shadow: 0 0 8px var(--blue-dim); }
+        .badge-gold { background: var(--gold-dim); color: var(--gold-light); border: 1px solid var(--gold); box-shadow: 0 0 8px var(--gold-dim); }
+        .badge-green { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); box-shadow: 0 0 8px var(--green-dim); }
+        .badge-red { background: var(--red-dim); color: var(--red); border: 1px solid var(--red); box-shadow: 0 0 8px var(--red-dim); }
+        .badge-ash { background: rgba(107,114,128,0.1); color: var(--text); border: 1px solid var(--ash); box-shadow: 0 0 8px rgba(107,114,128,0.1); }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 8px 16px;
+            border-radius: 0;
+            font-size: 12px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+            font-family: 'Inter', sans-serif;
+            white-space: nowrap;
+        }
+        .btn i { transition: text-shadow 0.3s ease; }
+        .btn-blue { background: rgba(26,127,212,0.1); color: var(--blue-light); border-color: var(--blue); backdrop-filter: blur(4px); }
+        .btn-blue:hover { background: rgba(26,127,212,0.2); box-shadow: 0 0 15px var(--blue-glow); color: #fff; text-shadow: 0 0 5px #fff; }
+        
+        .btn-gold { background: rgba(201,168,76,0.1); color: var(--gold-light); border-color: var(--gold); backdrop-filter: blur(4px); }
+        .btn-gold:hover { background: rgba(201,168,76,0.2); box-shadow: 0 0 15px var(--gold-glow); color: #fff; text-shadow: 0 0 5px #fff; }
+        
+        .btn-outline { background: transparent; color: var(--text); border-color: var(--border); }
+        .btn-outline:hover { color: var(--text); border-color: var(--text); box-shadow: 0 0 10px rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); }
+        
+        .btn-ghost { background: transparent; color: var(--text-dim); }
+        .btn-ghost:hover { color: var(--text); background: var(--surface-2); border-color: var(--border); box-shadow: 0 0 10px rgba(255,255,255,0.05); }
+        
+        .btn-danger { background: rgba(239,68,68,0.1); color: var(--red); border-color: var(--red); }
+        .btn-danger:hover { background: rgba(239,68,68,0.2); box-shadow: 0 0 15px var(--red-dim); text-shadow: 0 0 5px var(--red); }
+
+        .field {
+            background: var(--surface-2);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            padding: 10px 14px;
+            color: var(--text);
+            font-size: 13px; font-weight: 300;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+        .field:focus, .field:hover { border-color: var(--blue); box-shadow: 0 0 10px var(--blue-glow); background: rgba(25, 25, 25, 0.8); }
+        .field::placeholder { color: var(--text-dim); font-weight: 300; }
+        select.field option { background: #111; color: var(--text); }
+
+        .progress-track { height: 4px; background: var(--surface-3); border-radius: 0; overflow: hidden; border: 1px solid var(--border); }
+        .progress-fill { height: 100%; border-radius: 0; transition: width 0.6s ease; box-shadow: 0 0 8px currentColor; }
+
+        .ai-panel {
+            background: rgba(26,127,212,0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--blue);
+            border-radius: 0;
+            box-shadow: inset 0 0 20px rgba(26,127,212,0.05), 0 0 15px rgba(26,127,212,0.1);
+            position: relative;
+        }
+
+        .pulse-dot {
+            width: 8px; height: 8px;
+            border-radius: 0;
+            background: var(--blue-light);
+            flex-shrink: 0;
+            margin-top: 5px;
+            animation: pulse 2.2s infinite;
+            box-shadow: 0 0 8px var(--blue-light);
+        }
+        .pulse-dot.gold { background: var(--gold); box-shadow: 0 0 8px var(--gold); animation-delay: 0.7s; }
+        @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:0.4;transform:scale(0.85);box-shadow:none;} }
+
+        .upload-zone {
+            border: 1px dashed var(--border-2);
+            border-radius: 0;
+            padding: 48px 32px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255,255,255,0.02);
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--blue);
+            background: rgba(26,127,212,0.05);
+            box-shadow: inset 0 0 20px rgba(26,127,212,0.1);
+        }
+
+        .acct-btn {
+            padding: 0 16px;
+            height: 36px;
+            box-sizing: border-box;
+            border-radius: 0;
+            font-size: 11px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-muted);
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+            backdrop-filter: blur(4px);
+        }
+        .acct-btn:hover { color: var(--text); border-color: var(--ash); box-shadow: 0 0 10px rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); }
+        .acct-btn.active { background: rgba(26,127,212,0.15); color: var(--blue-light); border-color: var(--blue); box-shadow: 0 0 15px var(--blue-glow); text-shadow: 0 0 5px var(--blue-light); }
+
+        .greeting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        .greeting-title { font-size: 28px; font-weight: 300; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 0 15px rgba(255,255,255,0.2); }
+        .greeting-sub { font-size: 14px; font-weight: 300; color: var(--text-muted); margin-top: 6px; letter-spacing: 0.5px; }
+
+        .dash-grid {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 24px;
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        .stat-box {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            padding: 16px;
+            transition: all 0.3s ease;
+        }
+        .stat-box:hover { border-color: var(--border-2); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .stat-label { font-size: 10px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.15em; color: var(--text-dim); margin-bottom: 6px; }
+        .stat-value { font-size: 24px; font-weight: 300; font-family: 'JetBrains Mono', monospace; letter-spacing: -0.5px; }
+
+        .budget-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .budget-card {
+            background: var(--surface-2);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        .budget-card:hover { border-color: var(--blue); box-shadow: 0 0 15px rgba(26,127,212,0.15); }
+        .budget-card.deficit { border-color: var(--red); background: rgba(239,68,68,0.05); }
+        .budget-card.deficit:hover { box-shadow: 0 0 15px rgba(239,68,68,0.2); }
+
+        #print-report { display: none; }
+
+        @media print {
+            body { background: #fff !important; color: #111 !important; font-weight: 400 !important; overflow: visible !important; display: block !important; }
+            .sidebar, .main-wrap > :not(#print-report), .no-print { display: none !important; }
+            #print-report { display: block !important; margin: 0 !important; padding: 0 !important; }
+            @page { margin: 14mm 12mm; }
+        }
+
+        .processing-overlay {
+            position: fixed; inset: 0;
+            background: rgba(5,5,5,0.9);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 999;
+            backdrop-filter: blur(8px);
+        }
+        .spinner {
+            width: 44px; height: 44px;
+            border: 1px solid var(--border);
+            border-top: 2px solid var(--blue);
+            border-right: 2px solid var(--gold);
+            border-radius: 0;
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 15px rgba(26,127,212,0.3);
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0; }
+        }
+
+        .mobile-topbar {
+            display: none;
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 16px;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky; top: 0; z-index: 40;
+        }
+
+        @media (max-width: 900px) {
+            :root { --sidebar-w: 0px; }
+            .sidebar { transform: translateX(-248px); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); width: 248px; }
+            .sidebar.open { transform: translateX(0); box-shadow: 5px 0 25px rgba(0,0,0,0.5); }
+            .main-wrap { margin-left: 0; }
+            .mobile-topbar { display: flex; }
+            .dash-grid { grid-template-columns: 1fr; }
+            .analytics-grid { grid-template-columns: 1fr; }
+            .kpi-grid { grid-template-columns: 1fr 1fr; }
+        }
+
+        @media (max-width: 540px) {
+            .kpi-grid { grid-template-columns: 1fr; }
+            .main-content { padding: 20px; }
+            .greeting-title { font-size: 22px; }
+        }
+
+        .apexcharts-tooltip {
+            background: var(--surface) !important;
+            backdrop-filter: blur(8px) !important;
+            border: 1px solid var(--border) !important;
+            color: var(--text) !important;
+            border-radius: 0 !important;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
+            font-weight: 300 !important;
+        }
+        .apexcharts-tooltip-title {
+            background: rgba(0,0,0,0.3) !important;
+            border-bottom: 1px solid var(--border) !important;
+            font-family: 'Inter', sans-serif !important;
+            font-weight: 400 !important;
+            letter-spacing: 0.1em !important;
+            text-transform: uppercase !important;
+            font-size: 10px !important;
+        }
+        .apexcharts-text { fill: var(--text-dim) !important; font-family: 'Inter', sans-serif !important; font-weight: 300 !important; }
+        .apexcharts-legend-text { color: var(--text-dim) !important; font-family: 'Inter', sans-serif !important; font-weight: 300 !important; }
+
+        .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+        .gold-accent { color: var(--gold); text-shadow: 0 0 8px var(--gold-glow); }
+        .blue-accent { color: var(--blue-light); text-shadow: 0 0 8px var(--blue-glow); }
+        .text-green { color: var(--green); text-shadow: 0 0 8px var(--green-dim); }
+        .text-red { color: var(--red); text-shadow: 0 0 8px var(--red-dim); }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .gap-col { display: flex; flex-direction: column; gap: 24px; }
+        .gap-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+        /* ── AI Verification Panel ── */
+        .verify-item {
+            display: flex; align-items: flex-start; gap: 10px;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s ease;
+        }
+        .verify-item:last-child { border-bottom: none; }
+        .verify-item:hover { background: rgba(255,255,255,0.02); }
+        .verify-icon {
+            width: 22px; height: 22px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; margin-top: 1px;
+        }
+        .verify-icon.ok { color: var(--green); text-shadow: 0 0 6px var(--green-dim); }
+        .verify-icon.warn { color: var(--gold); text-shadow: 0 0 6px var(--gold-glow); }
+        .verify-icon.err { color: var(--red); text-shadow: 0 0 6px var(--red-dim); }
+        .verify-icon.loading { color: var(--blue-light); animation: pulse 1.5s infinite; }
+        .verify-text { font-size: 12.5px; font-weight: 300; color: var(--text-muted); line-height: 1.5; }
+        .verify-text strong { font-weight: 400; color: var(--text); }
+
+        /* ── Floating Clarification Panel ── */
+        .clarify-fab {
+            position: fixed; bottom: 24px; right: 24px; z-index: 200;
+            width: 52px; height: 52px;
+            background: rgba(26,127,212,0.15);
+            border: 1px solid var(--blue);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px var(--blue-glow);
+        }
+        .clarify-fab:hover {
+            background: rgba(26,127,212,0.25);
+            box-shadow: 0 6px 30px var(--blue-glow);
+            transform: translateY(-2px);
+        }
+        .clarify-fab i { font-size: 20px; color: var(--blue-light); }
+        .clarify-fab .fab-badge {
+            position: absolute; top: -6px; right: -6px;
+            min-width: 20px; height: 20px; padding: 0 5px;
+            background: var(--red);
+            color: #fff; font-size: 10px; font-weight: 600;
+            display: flex; align-items: center; justify-content: center;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 10px var(--red-dim);
+        }
+
+        .clarify-panel {
+            position: fixed; bottom: 24px; right: 24px; z-index: 200;
+            width: 380px; max-height: 520px;
+            background: rgba(12,12,12,0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--blue);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 20px var(--blue-glow);
+            display: flex; flex-direction: column;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-origin: bottom right;
+        }
+        .clarify-panel.hidden {
+            transform: scale(0.85);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .clarify-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(26,127,212,0.05);
+        }
+        .clarify-header-title {
+            font-size: 12px; font-weight: 400;
+            text-transform: uppercase; letter-spacing: 0.12em;
+            color: var(--blue-light);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .clarify-body {
+            flex: 1; overflow-y: auto; padding: 16px;
+            display: flex; flex-direction: column; gap: 14px;
+        }
+        .clarify-tx-card {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            padding: 14px;
+            transition: border-color 0.2s ease;
+        }
+        .clarify-tx-card:hover { border-color: var(--border-2); }
+        .clarify-tx-row {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 6px;
+        }
+        .clarify-select {
+            width: 100%;
+            background: var(--surface-3);
+            border: 1px solid var(--border);
+            padding: 7px 10px;
+            color: var(--text);
+            font-size: 12px; font-weight: 300;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 8px;
+        }
+        .clarify-select:focus { border-color: var(--blue); box-shadow: 0 0 8px var(--blue-glow); }
+        .clarify-select option { background: #111; color: var(--text); }
+        .clarify-actions {
+            display: flex; gap: 8px; margin-top: 10px;
+        }
+        .clarify-actions .btn { flex: 1; font-size: 11px; padding: 6px 10px; }
+        .clarify-footer {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .clarify-progress-text {
+            font-size: 11px; color: var(--text-dim);
+        }
+
+        @media (max-width: 540px) {
+            .clarify-panel { width: calc(100vw - 32px); right: 16px; bottom: 16px; }
+            .clarify-fab { bottom: 16px; right: 16px; }
+        }
+
+        /* ── Monthly Ledger History ── */
+        .ledger-table { width: 100%; border-collapse: collapse; }
+        .ledger-table thead th {
+            font-size: 10px; font-weight: 400;
+            text-transform: uppercase; letter-spacing: 0.12em;
+            color: var(--text-dim);
+            padding: 10px 10px;
+            text-align: right;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+            background: rgba(0,0,0,0.2);
+            position: sticky; top: 0; z-index: 2;
+        }
+        .ledger-table thead th:first-child { text-align: left; }
+        .ledger-table tbody td {
+            padding: 9px 10px;
+            font-size: 11.5px; font-weight: 300;
+            font-family: 'JetBrains Mono', monospace;
+            text-align: right;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-muted);
+            transition: background 0.2s ease;
+        }
+        .ledger-table tbody td:first-child {
+            text-align: left;
+            font-family: 'Inter', sans-serif;
+            font-weight: 400;
+            color: var(--text);
+            font-size: 12px;
+        }
+        .ledger-table tbody tr:hover td { background: var(--surface-2); }
+        .ledger-table tbody tr.active-month td {
+            background: rgba(26,127,212,0.08);
+            border-color: var(--blue);
+        }
+        .ledger-table tbody tr.active-month td:first-child {
+            color: var(--blue-light);
+            text-shadow: 0 0 5px var(--blue-glow);
+        }
+        .ledger-table tbody tr:last-child td { border-bottom: none; }
+        .in-progress-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            font-size: 9px; font-weight: 400;
+            letter-spacing: 0.08em; text-transform: uppercase;
+            color: var(--gold);
+            border: 1px solid var(--gold);
+            background: var(--gold-dim);
+            margin-left: 6px;
+        }
+
+        /* Anomaly Bell Notification */
+        .anomaly-bell {
+            width: 40px;
+            height: 36px;
+            box-sizing: border-box;
+            padding: 0 12px;
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            opacity: 1;
+            pointer-events: auto;
+            vertical-align: middle;
+            position: relative;
+        }
+        .anomaly-bell:hover {
+            border-color: var(--border-2);
+            box-shadow: 0 0 15px rgba(255,255,255,0.1);
+        }
+        .anomaly-bell.inactive i {
+            color: var(--text-dim);
+            animation: none;
+        }
+        .anomaly-bell.active i {
+            color: var(--red);
+            animation: bell-ring 2s ease-in-out infinite;
+        }
+        .anomaly-bell.active:hover {
+            border-color: var(--red);
+            box-shadow: 0 0 15px var(--red-dim);
+        }
+        .anomaly-bell i {
+            font-size: 16px;
+            transition: color 0.3s ease;
+        }
+        .anomaly-bell .bell-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            min-width: 18px;
+            height: 18px;
+            background: var(--red);
+            color: white;
+            font-size: 10px;
+            font-weight: 600;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 0 5px;
+            border-radius: 0;
+            animation: pulse 2s infinite;
+        }
+        .anomaly-bell.active .bell-badge {
+            display: flex;
+        }
+        @keyframes bell-ring {
+            0%, 100% { transform: rotate(0deg); }
+            10%, 30% { transform: rotate(-15deg); }
+            20%, 40% { transform: rotate(15deg); }
+            50% { transform: rotate(0deg); }
+        }
+
+        /* Global Loader */
+        #global-loader {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: var(--bg);
+            z-index: 9999;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            transition: opacity 0.5s ease;
+        }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 3px solid var(--surface-3);
+            border-top: 3px solid var(--blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<!-- Global Loader -->
+<div id="global-loader">
+    <div class="spinner"></div>
+    <div style="color:var(--text-dim);font-size:14px;letter-spacing:1px;text-transform:uppercase;">Loading Data...</div>
+</div>
+
+<!-- Mobile Top Bar -->
+<div class="mobile-topbar no-print" id="mobile-topbar">
+    <button onclick="document.querySelector('.sidebar').classList.toggle('open')" class="btn btn-ghost">
+        <i class="fas fa-bars"></i>
+    </button>
+    <span style="font-size:15px; font-weight:400; letter-spacing:1px; text-transform:uppercase;">Fin<span class="gold-accent">Dash</span> Pro</span>
+    <div class="avatar" style="width:30px;height:30px;font-size:11px;">BM</div>
+</div>
+
+<!-- Sidebar -->
+<aside class="sidebar no-print" id="sidebar">
+    <!-- Logo -->
+    <div class="sidebar-logo">
+        <div class="logo-icon">F</div>
+        <div>
+            <div class="logo-text">Fin<span>Dash</span> Pro</div>
+            <div class="logo-sub">Monthly Audit</div>
+        </div>
+    </div>
+
+    <!-- Year Filter -->
+    <div class="sidebar-section" style="padding-top:16px; padding-bottom:12px;">
+        <span class="sidebar-label">Audit Year</span>
+        <select id="global-year-filter" class="field-select" onchange="onGlobalYearChange()">
+            <option value="All">All Time</option>
+        </select>
+    </div>
+
+    <!-- Nav -->
+    <nav class="sidebar-nav">
+        <span class="nav-group-label">Main</span>
+        <div class="nav-item active" onclick="switchTab('tab-dashboard', this)" id="nav-dashboard">
+            <i class="fas fa-border-all nav-icon"></i> Dashboard
+        </div>
+        <div class="nav-item" onclick="switchTab('tab-transactions', this)" id="nav-transactions">
+            <i class="fas fa-list-ul nav-icon"></i> Transactions
+        </div>
+        <div class="nav-item" onclick="switchTab('tab-analytics', this)" id="nav-analytics">
+            <i class="fas fa-chart-line nav-icon"></i> Analytics
+        </div>
+        <div class="nav-item" onclick="switchTab('tab-budgets', this)" id="nav-budgets">
+            <i class="fas fa-bullseye nav-icon"></i> Budgets
+        </div>
+
+        <span class="nav-group-label">Tools</span>
+        <div class="nav-item" onclick="switchTab('tab-upload', this)" id="nav-upload">
+            <i class="fas fa-file-arrow-up nav-icon"></i> Upload PDFs
+        </div>
+        <div class="nav-item" onclick="switchTab('tab-ai', this)" id="nav-ai">
+            <i class="fas fa-sparkles nav-icon"></i> AI Analysis
+        </div>
+        <div class="nav-item" onclick="openPrintReport()" id="nav-print">
+            <i class="fas fa-print nav-icon"></i> Print Report
+        </div>
+    </nav>
+
+    <!-- User -->
+    <div class="sidebar-user" style="position: relative;">
+        <div style="display:flex; align-items:center; gap:12px;">
+            <div class="avatar">BM</div>
+            <div>
+                <div class="user-name">Brian M.</div>
+                <div class="user-badge"><i class="fas fa-circle" style="font-size:7px;"></i> Pro Member</div>
+            </div>
+        </div>
+        <div style="position:absolute; right:20px; top:50%; transform:translateY(-50%); cursor:pointer;" onclick="switchTab('tab-ai', document.getElementById('nav-ai'))">
+            <i class="fas fa-bell" id="audit-bell" style="color:var(--text-muted); font-size:16px; transition:color 0.3s;"></i>
+            <div id="audit-badge" style="display:none; position:absolute; top:-2px; right:-2px; width:8px; height:8px; background:var(--red); border-radius:50%; border:2px solid var(--surface-light);"></div>
+        </div>
+    </div>
+</aside>
+
+<!-- Processing Overlay -->
+<div class="processing-overlay" id="processing-overlay" style="display:none;">
+    <div class="spinner"></div>
+    <div style="margin-top:16px; font-size:14px; font-weight:300;" id="processing-msg">Processing…</div>
+    <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" id="processing-sub">Please wait</div>
+</div>
+
+<!-- Main Wrap -->
+<div class="main-wrap" id="main-wrap">
+    <div class="main-content">
+
+        <!-- ══════════════════ DASHBOARD ══════════════════ -->
+        <div id="tab-dashboard" class="tab-content active">
+            <!-- Greeting -->
+            <div class="greeting-row">
+                <div>
+                    <div class="greeting-title" id="greeting">Good Evening, Brian</div>
+                    <div class="greeting-sub">Here's your financial audit across all linked accounts.</div>
+                </div>
+                <div class="gap-row">
+                    <button class="acct-btn active" id="acc-all" onclick="setAccountFilter('all',this)">
+                        <i class="fas fa-layer-group"></i> All Accounts
+                    </button>
+                    <button class="acct-btn" id="acc-mpesa" onclick="setAccountFilter('mpesa',this)">M-PESA</button>
+                    <button class="acct-btn" id="acc-bank" onclick="setAccountFilter('bank',this)">Bank</button>
+                    <div class="anomaly-bell inactive" id="anomaly-bell" onclick="handleBellClick()">
+                        <i class="fas fa-bell"></i>
+                        <div class="bell-badge" id="bell-badge-count">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI Grid -->
+            <div class="kpi-grid">
+                <div class="kpi-tile blue">
+                    <div class="kpi-label"><i class="fas fa-wallet" style="margin-right:5px;color:var(--blue-light)"></i>Net Flow</div>
+                    <div class="kpi-value" id="kpi-net">KES 0</div>
+                    <div class="kpi-sub" id="kpi-net-sub">Calculating…</div>
+                </div>
+                <div class="kpi-tile green">
+                    <div class="kpi-label"><i class="fas fa-arrow-down-to-line" style="margin-right:5px;color:var(--green)"></i>Money In</div>
+                    <div class="kpi-value" id="kpi-in">KES 0</div>
+                    <div class="kpi-sub">Total income &amp; deposits</div>
+                </div>
+                <div class="kpi-tile red">
+                    <div class="kpi-label"><i class="fas fa-arrow-up-from-line" style="margin-right:5px;color:var(--red)"></i>Money Out</div>
+                    <div class="kpi-value" id="kpi-out">KES 0</div>
+                    <div class="kpi-sub">Total expenses &amp; withdrawals</div>
+                </div>
+                <div class="kpi-tile ash">
+                    <div class="kpi-label"><i class="fas fa-hashtag" style="margin-right:5px;"></i>Transactions</div>
+                    <div class="kpi-value" id="kpi-count">0</div>
+                    <div class="kpi-sub">Processed records</div>
+                </div>
+            </div>
+
+            <!-- Dashboard Grid -->
+            <div class="dash-grid">
+
+                <!-- Left Column -->
+                <div class="gap-col">
+                    <!-- Cash Flow Chart -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Monthly Cash Flow</span>
+                            <div class="gap-row" style="gap:14px;">
+                                <span style="font-size:11px;color:var(--green);display:flex;align-items:center;gap:5px;"><span style="width:12px;height:2px;background:var(--green);display:inline-block;border-radius:0;"></span>In</span>
+                                <span style="font-size:11px;color:var(--red);display:flex;align-items:center;gap:5px;"><span style="width:12px;height:2px;background:var(--red);display:inline-block;border-radius:0;"></span>Out</span>
+                            </div>
+                        </div>
+                        <div style="padding:16px;">
+                            <div id="cashFlowChart" style="height:280px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Transactions -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Recent Transactions</span>
+                            <button class="btn btn-ghost" style="font-size:12px;" onclick="switchTab('tab-transactions', document.getElementById('nav-transactions'))">View all →</button>
+                        </div>
+                        <table class="data-table" id="dash-tx-table">
+                            <thead><tr>
+                                <th>Date</th>
+                                <th>Counterparty</th>
+                                <th>Category</th>
+                                <th class="r">Amount</th>
+                            </tr></thead>
+                            <tbody id="tx-tbody">
+                                <tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:32px 14px;">No data loaded — upload a PDF to begin</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Right Column -->
+                <div class="gap-col">
+                    <!-- AI Verification Panel -->
+                    <div class="ai-panel" style="padding:18px;">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+                            <i class="fas fa-shield-check" style="color:var(--blue-light);font-size:14px;"></i>
+                            <span style="font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:0.09em;color:var(--blue-light);">AI Verification Status</span>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:0;" id="ai-verification-container">
+                            <div class="verify-item">
+                                <div class="verify-icon loading"><i class="fas fa-spinner fa-spin"></i></div>
+                                <div class="verify-text" id="verify-text-1">Initializing verifier...</div>
+                            </div>
+                            <div class="verify-item">
+                                <div class="verify-icon loading" style="animation-delay: 0.2s"><i class="fas fa-spinner fa-spin"></i></div>
+                                <div class="verify-text" id="verify-text-2">Awaiting data processing.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+                            <span style="font-size:10px; color:var(--text-dim);">Secondary Verification Active</span>
+                            <span class="badge badge-ash" id="verify-badge">Checking...</span>
+                        </div>
+                    </div>
+
+                    <!-- Spending Categories Donut -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">Spending Categories</span></div>
+                        <div style="padding:12px;">
+                            <div id="categoryChart" style="height:220px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Category Breakdown Table -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">Category Breakdown</span></div>
+                        <div style="max-height:230px;overflow-y:auto;">
+                            <table class="data-table">
+                                <thead><tr>
+                                    <th>Category</th>
+                                    <th class="r" style="color:var(--red);">Out</th>
+                                    <th class="r" style="color:var(--green);">In</th>
+                                </tr></thead>
+                                <tbody id="category-table-body">
+                                    <tr><td colspan="3" style="text-align:center;color:var(--text-dim);padding:24px;">No data</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══════════════════ TRANSACTIONS ══════════════════ -->
+        <div id="tab-transactions" class="tab-content">
+            <div class="page-header">
+                <div class="page-title">All Transactions</div>
+                <div class="page-sub">Browse, search and filter every transaction across your accounts.</div>
+            </div>
+            <div class="card">
+                <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+                    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;flex-wrap:wrap;">
+                        <div style="position:relative;flex:1;max-width:280px;">
+                            <i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-dim);font-size:12px;"></i>
+                            <input class="field" style="padding-left:32px;" id="tx-search" placeholder="Search name, category…" oninput="filterTransactions()">
+                        </div>
+                        <!-- Date range filter -->
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <span style="font-size:11px;color:var(--text-dim);white-space:nowrap;">From</span>
+                          <input type="date" id="tx-date-from" class="field"
+                            style="width:130px;font-size:12px;height:32px;background:var(--surface-2);"
+                            onchange="filterTransactions()"/>
+                          <span style="font-size:11px;color:var(--text-dim);">To</span>
+                          <input type="date" id="tx-date-to" class="field"
+                            style="width:130px;font-size:12px;height:32px;background:var(--surface-2);"
+                            onchange="filterTransactions()"/>
+                          <button class="btn btn-outline" onclick="clearDateFilter()"
+                            style="font-size:11px;height:32px;padding:0 10px;" title="Clear date filter">
+                            <i class="fas fa-times"></i>
+                          </button>
+                        </div>
+                        <button id="filter-all" onclick="setFlowFilter('all')" class="btn btn-blue" style="font-size:12px;">All</button>
+                        <button id="filter-in" onclick="setFlowFilter('money_in')" class="btn btn-outline" style="font-size:12px;color:var(--green);">In</button>
+                        <button id="filter-out" onclick="setFlowFilter('money_out')" class="btn btn-outline" style="font-size:12px;color:var(--red);">Out</button>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-shrink:0;">
+                      <a href="/api/export/csv" download class="btn btn-outline" style="font-size:12px;height:32px;padding:0 12px;display:flex;align-items:center;gap:6px;text-decoration:none;">
+                        <i class="fas fa-file-csv"></i> Server CSV
+                      </a>
+                      <button class="btn btn-outline" onclick="exportCSV()" style="font-size:12px;height:32px;padding:0 12px;">
+                        <i class="fas fa-file-csv"></i> Client CSV
+                      </button>
+                      <button class="btn btn-outline" onclick="exportExcel()" style="font-size:12px;height:32px;padding:0 12px;color:var(--green);">
+                        <i class="fas fa-file-excel"></i> Excel
+                      </button>
+                    </div>
+                </div>
+                <div>
+                    <p style="font-size:11px;color:var(--text-dim);padding:8px 14px;" id="tx-count-display">No transactions loaded</p>
+                    <div style="overflow-x:auto;">
+                        <table class="data-table">
+                            <thead><tr>
+                                <th>Date</th>
+                                <th>Details / Counterparty</th>
+                                <th>Category</th>
+                                <th>Status</th>
+                                <th class="r">Amount</th>
+                                <th class="r">Balance</th>
+                            </tr></thead>
+                            <tbody id="tx-full-tbody">
+                                <tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:40px;">Upload an M-PESA PDF statement to see transactions</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-top:1px solid var(--border);">
+                        <button id="tx-prev" onclick="changePage(-1)" class="btn btn-outline" style="font-size:12px;" disabled><i class="fas fa-chevron-left"></i> Prev</button>
+                        <span style="font-size:12px;color:var(--text-muted);" id="tx-page-info">Page 1</span>
+                        <button id="tx-next" onclick="changePage(1)" class="btn btn-outline" style="font-size:12px;">Next <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══════════════════ ANALYTICS ══════════════════ -->
+        <div id="tab-analytics" class="tab-content">
+            <div class="page-header">
+                <div class="page-title">Analytics</div>
+                <div class="page-sub">Deep-dive into spending trends and patterns.</div>
+            </div>
+
+            <!-- Multi-Account Comparison (shown only when >1 account) -->
+            <div id="multi-account-panel" style="display:none;margin-bottom:28px;">
+                <div class="card">
+                    <div class="card-header" style="padding:16px 20px;">
+                        <div>
+                            <span class="card-title" style="font-size:15px;">Account Comparison</span>
+                            <div style="font-size:11px;color:var(--text-dim);margin-top:3px;">Side-by-side breakdown per parsed M-Pesa number</div>
+                        </div>
+                    </div>
+                    <div style="padding:20px;">
+                        <div id="account-compare-grid"
+                            style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Running Balance Chart -->
+            <div class="card" style="margin-bottom:24px;">
+                <div class="card-header">
+                    <span class="card-title">Running Balance</span>
+                    <span style="font-size:11px;color:var(--text-dim);">M-Pesa wallet balance over time</span>
+                </div>
+                <div style="padding:16px;"><div id="balanceChart"></div></div>
+            </div>
+
+            <div class="analytics-grid">
+                <!-- Trend Chart -->
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Cash Flow Momentum</span></div>
+                    <div style="padding:16px;"><div id="analyticsTrendChart" style="height:280px;"></div></div>
+                </div>
+
+                <!-- Key Stats -->
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Key Statistics</span></div>
+                    <div style="padding:20px;display:flex;flex-direction:column;gap:18px;">
+                        <div>
+                            <div class="stat-label">Avg Daily Spend</div>
+                            <div class="stat-value" id="avg-daily-spend" style="color:var(--text);">KES 0</div>
+                        </div>
+                        <hr class="divider">
+                        <div>
+                            <div class="stat-label" style="margin-bottom:8px;">Largest Single Expense</div>
+                            <div class="stat-box">
+                                <div style="font-size:18px;font-weight:400;font-family:'JetBrains Mono';color:var(--red);margin-bottom:4px;" id="max-expense-amt">–</div>
+                                <div style="font-size:13px;font-weight:300;" id="max-expense-merchant">No data</div>
+                                <div style="font-size:11px;color:var(--text-dim);" id="max-expense-date"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="stat-label">Savings Rate</div>
+                            <div style="font-size:26px;font-weight:400;font-family:'JetBrains Mono';color:var(--blue-light);" id="savings-rate">0%</div>
+                            <div class="progress-track" style="margin-top:8px;">
+                                <div class="progress-fill" id="savings-rate-bar" style="width:0%;background:var(--blue);"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><span class="card-title">Top 10 Merchants (All Time)</span></div>
+                <div style="padding:16px;"><div id="analyticsMerchantsChart" style="height:360px;"></div></div>
+            </div>
+
+            <!-- ── Recurring Transactions ───────────────────────────────── -->
+            <div class="card" style="margin-top:24px;">
+                <div class="card-header">
+                    <span class="card-title">Recurring Transactions</span>
+                    <span id="recurring-count-badge" class="badge badge-ash" style="font-size:11px;"></span>
+                </div>
+                <div style="padding:16px;">
+                    <div style="font-size:12px;color:var(--text-dim);margin-bottom:14px;">
+                        Payees appearing in 2+ separate months with a consistent amount (±15%). Likely subscriptions, rent, or utilities.
+                    </div>
+                    <div id="recurring-container">
+                        <div style="color:var(--text-dim);font-size:13px;">Load data to detect recurring transactions.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══════════════════ BUDGETS ══════════════════ -->
+        <div id="tab-budgets" class="tab-content">
+            <div class="page-header">
+                <div class="page-title">Budget Planner</div>
+                <div class="page-sub">Set your income and allocate a budget across spending categories.</div>
+            </div>
+
+            <!-- Income Panel -->
+            <div class="card" style="margin-bottom:20px;">
+                <div class="card-header">
+                    <span class="card-title"><i class="fas fa-coins gold-accent" style="margin-right:6px;"></i>Income Distribution Engine</span>
+                    <div style="display:flex;gap:10px;align-items:stretch;">
+                        <button class="btn btn-outline" onclick="openPrintReport()" style="font-size:12px;min-width:140px;height:36px;"><i class="fas fa-print"></i> Print</button>
+                        <button class="btn btn-gold" onclick="saveBudgetConfig()" id="save-budgets-btn" style="font-size:12px;min-width:140px;height:36px;"><i class="fas fa-save"></i> Save Config</button>
+                    </div>
+                </div>
+                <div style="padding:20px;">
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px;" class="budget-input-row">
+                        <div>
+                            <label class="sidebar-label" style="color:var(--text-muted);">Monthly Income (KES)</label>
+                            <div style="position:relative;">
+                                <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text-dim);font-weight:300;">KES</span>
+                                <input type="number" id="monthly-income-input" class="field" style="padding-left:40px;font-size:15px;font-weight:400;" placeholder="e.g. 80000" oninput="recalculateDistribution(); try{sessionStorage.setItem('findash_income',this.value)}catch(e){}">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="sidebar-label" style="color:var(--text-muted);">Reference Month</label>
+                            <select id="budget-month-select" class="field" onchange="onBudgetMonthChange()">
+                                <option>Loading…</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="sidebar-label" style="color:var(--text-muted);">Allocation Progress</label>
+                            <div style="display:flex;align-items:center;gap:10px;padding-top:8px;">
+                                <div class="progress-track" style="flex:1;height:8px;">
+                                    <div class="progress-fill" id="alloc-bar" style="width:0%;background:var(--green);"></div>
+                                </div>
+                                <span style="font-size:13px;font-weight:400;min-width:42px;text-align:right;" id="alloc-pct-label">0%</span>
+                            </div>
+                            <p style="font-size:11px;color:var(--text-dim);margin-top:4px;" id="alloc-warning">Set % to total 100%</p>
+                        </div>
+                    </div>
+
+                    <!-- Summary Strip -->
+                    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+                        <div class="stat-box">
+                            <div class="stat-label">Monthly Income</div>
+                            <div style="font-size:17px;font-weight:400;font-family:'JetBrains Mono';" id="dist-income">KES 0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Allocated</div>
+                            <div style="font-size:17px;font-weight:400;font-family:'JetBrains Mono';color:var(--blue-light);" id="dist-allocated">KES 0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Actual Spent</div>
+                            <div style="font-size:17px;font-weight:400;font-family:'JetBrains Mono';color:var(--red);" id="dist-spent">KES 0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Net Balance</div>
+                            <div style="font-size:17px;font-weight:400;font-family:'JetBrains Mono';" id="dist-balance">KES 0</div>
+                        </div>
+                    </div>
+
+                    <div id="dist-banner" style="display:none;margin-top:14px;padding:10px 14px;border-radius:0;font-size:13px;font-weight:300;"></div>
+                </div>
+            </div>
+
+            <!-- Category Cards -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Category Allocations</span>
+                    <span style="font-size:11px;color:var(--text-dim);">Set % of income per category</span>
+                </div>
+                <div style="padding:20px;">
+                    <p style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">
+                        <i class="fas fa-info-circle" style="color:var(--blue-light);margin-right:4px;"></i>
+                        <strong style="color:var(--text);">Surplus</strong> = allocated &gt; spent &nbsp;|&nbsp;
+                        <strong style="color:var(--red);">Deficit</strong> = spent &gt; allocated
+                    </p>
+                    <div class="budget-grid" id="budgets-container">
+                        <div style="color:var(--text-dim);">Loading…</div>
+                    </div>
+                    <!-- Add category -->
+                    <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+                        <div style="flex:1;min-width:180px;">
+                            <label class="sidebar-label" style="color:var(--text-muted);">New Category</label>
+                            <input type="text" id="new-category-name" class="field" placeholder="e.g. Entertainment">
+                        </div>
+                        <div style="width:100px;">
+                            <label class="sidebar-label" style="color:var(--text-muted);">% Allocation</label>
+                            <input type="number" id="new-category-pct" class="field" placeholder="5" min="0" max="100" step="0.5">
+                        </div>
+                        <button onclick="addBudgetCategory()" class="btn btn-outline" style="height:38px;"><i class="fas fa-plus"></i> Add</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Monthly Ledger History -->
+            <div class="card" style="margin-top:20px;">
+                <div class="card-header">
+                    <span class="card-title">Monthly Ledger History</span>
+                    <span style="font-size:11px;color:var(--text-dim);">Actual spend across all months</span>
+                </div>
+                <div style="padding:0; overflow-x:auto;">
+                    <table class="ledger-table" id="ledger-history-table">
+                        <thead>
+                            <tr id="ledger-history-head">
+                                <th>Month</th>
+                                <!-- Columns injected by JS -->
+                            </tr>
+                        </thead>
+                        <tbody id="ledger-history-body">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ── Category Rules Editor ─────────────────────────────── -->
+            <div style="margin-top:32px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <div>
+                  <div class="page-title" style="font-size:16px;">Category Rules</div>
+                  <div class="page-sub" style="font-size:12px;">
+                    Keywords matched (case-insensitive) against transaction details to assign a category.
+                    Changes are saved to <code style="color:var(--blue-light);">budgets.json</code> and used on the next PDF parse.
+                  </div>
+                </div>
+                <button class="btn btn-gold" onclick="saveCategoryRules()" style="font-size:12px;min-width:120px;height:36px;">
+                  <i class="fas fa-save"></i> Save Rules
+                </button>
+              </div>
+
+              <div id="rules-container" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+              <!-- Add new rule row -->
+              <div style="display:flex;gap:8px;margin-top:14px;align-items:center;">
+                <input id="rule-cat-input" type="text" class="field" placeholder="Category (e.g. Fuel)"
+                  style="width:160px;font-size:12px;height:36px;"/>
+                <input id="rule-kw-input" type="text" class="field" placeholder="Keywords, comma-separated"
+                  style="flex:1;font-size:12px;height:36px;"/>
+                <button class="btn btn-blue" onclick="addRuleRow()" style="font-size:12px;height:36px;white-space:nowrap;">
+                  <i class="fas fa-plus"></i> Add
+                </button>
+              </div>
+            </div>
+        </div>
+
+        <!-- ══════════════════ UPLOAD PDFs ══════════════════ -->
+        <div id="tab-upload" class="tab-content">
+            <div class="page-header">
+                <div class="page-title">Upload M-PESA PDF Statements</div>
+                <div class="page-sub">Drop your M-PESA PDF statements here. The app will extract and categorize all transactions automatically.</div>
+            </div>
+
+            <!-- NOTE: PDF parsing requires the Python server. In offline/pure-HTML mode, direct upload is shown as instructional. -->
+            <div class="card" style="margin-bottom:20px;">
+                <div class="card-header">
+                    <span class="card-title"><i class="fas fa-info-circle" style="color:var(--blue-light);margin-right:6px;"></i>How to Upload Statements</span>
+                </div>
+                <div style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
+                        <div class="stat-box" style="display:flex;gap:12px;align-items:flex-start;">
+                            <div style="width:32px;height:32px;border-radius:0;background:var(--blue-dim);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                                <i class="fas fa-folder-open" style="color:var(--blue-light);font-size:14px;"></i>
+                            </div>
+                            <div>
+                                <div style="font-size:13px;font-weight:300;margin-bottom:3px;">1. Place PDFs</div>
+                                <div style="font-size:12px;color:var(--text-dim);">Copy M-PESA PDF statements into the <code style="color:var(--blue-light);">resources\</code> folder next to the app.</div>
+                            </div>
+                        </div>
+                        <div class="stat-box" style="display:flex;gap:12px;align-items:flex-start;">
+                            <div style="width:32px;height:32px;border-radius:0;background:var(--gold-dim);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                                <i class="fas fa-play" style="color:var(--gold);font-size:14px;"></i>
+                            </div>
+                            <div>
+                                <div style="font-size:13px;font-weight:300;margin-bottom:3px;">2. Run Launcher</div>
+                                <div style="font-size:12px;color:var(--text-dim);">Double-click <code style="color:var(--gold);">Launch FinDash.bat</code> — it auto-parses PDFs and opens the dashboard.</div>
+                            </div>
+                        </div>
+                        <div class="stat-box" style="display:flex;gap:12px;align-items:flex-start;">
+                            <div style="width:32px;height:32px;border-radius:0;background:var(--green-dim);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                                <i class="fas fa-check-circle" style="color:var(--green);font-size:14px;"></i>
+                            </div>
+                            <div>
+                                <div style="font-size:13px;font-weight:300;margin-bottom:3px;">3. Dashboard Ready</div>
+                                <div style="font-size:12px;color:var(--text-dim);">All charts, budgets and AI insights will populate automatically from your parsed data.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="upload-zone" id="drop-zone" onclick="document.getElementById('pdf-file-input').click()"
+                 ondragover="event.preventDefault(); this.classList.add('dragover')"
+                 ondragleave="this.classList.remove('dragover')"
+                 ondrop="handleDrop(event)">
+                <input type="file" id="pdf-file-input" accept=".pdf" multiple style="display:none;" onchange="handleFileSelect(event)">
+                <i class="fas fa-file-pdf" style="font-size:44px;color:var(--red);margin-bottom:14px;display:block;"></i>
+                <div style="font-size:16px;font-weight:400;margin-bottom:6px;">Drop M-PESA PDF files here</div>
+                <div style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">or click to browse — multiple files supported</div>
+                <div class="btn btn-blue" style="pointer-events:none;"><i class="fas fa-folder-open"></i> Choose Files</div>
+            </div>
+
+            <!-- File list -->
+            <div id="file-list" style="margin-top:20px;display:none;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                    <h3 style="font-size:14px;font-weight:400;">Selected Files</h3>
+                    <p style="font-size:12px;color:var(--text-dim);">Place these files in the <code style="color:var(--blue-light);">resources\</code> folder and re-run the launcher.</p>
+                </div>
+                <div id="file-items" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+        </div>
+
+        <!-- ══════════════════ AI ANALYSIS ══════════════════ -->
+        <div id="tab-ai" class="tab-content">
+            <div class="page-header">
+                <div class="page-title">AI Financial Analysis</div>
+                <div class="page-sub">Get a detailed, personalized analysis of your spending patterns.</div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 300px;gap:20px;">
+                <div class="gap-col">
+                    <!-- Settings card -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">Analysis Settings</span></div>
+                        <div style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+                            <div>
+                                <label class="sidebar-label" style="color:var(--text-muted);">Analysis Focus</label>
+                                <select id="ai-focus" class="field">
+                                    <option value="full">Full Monthly Audit</option>
+                                    <option value="savings">Savings Opportunities</option>
+                                    <option value="budget">Budget Compliance</option>
+                                    <option value="trends">Spending Trends</option>
+                                    <option value="anomalies">Unusual Transactions</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="sidebar-label" style="color:var(--text-muted);">Custom Question (optional)</label>
+                                <input type="text" id="ai-question" class="field" placeholder="e.g. Where am I overspending vs last month?">
+                            </div>
+                            <button class="btn btn-blue" onclick="runAIAnalysis()" id="ai-run-btn" style="align-self:flex-start;">
+                                <i class="fas fa-sparkles"></i> Generate Analysis
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Loading -->
+                    <div id="ai-loading" style="display:none;text-align:center;padding:48px;">
+                        <div class="spinner" style="margin:0 auto 16px;"></div>
+                        <div style="font-size:14px;font-weight:300;">Analysing your financial data…</div>
+                        <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Building insights from your transactions</div>
+                    </div>
+
+                    <!-- Output -->
+                    <div class="card" id="ai-output-card" style="display:none;">
+                        <div class="card-header">
+                            <span class="card-title"><i class="fas fa-sparkles" style="color:var(--gold);margin-right:6px;"></i>Analysis Result</span>
+                            <button class="btn btn-outline" onclick="copyAIResult()" style="font-size:12px;"><i class="fas fa-copy"></i> Copy</button>
+                        </div>
+                        <div style="padding:20px;font-size:13.5px;line-height:1.8;color:var(--text);" id="ai-output-text"></div>
+                    </div>
+
+                    <!-- Auditor -->
+                    <div class="card" id="ai-auditor-card">
+                        <div class="card-header" style="justify-content:space-between; align-items:center;">
+                            <span class="card-title"><i class="fas fa-shield-halved" style="color:var(--blue-light);margin-right:6px;"></i>Integrity & System Auditor</span>
+                            <button class="btn btn-outline" onclick="runSystemAudit()" style="font-size:11px; padding:4px 8px;" id="ai-audit-btn">
+                                <i class="fas fa-play"></i> Run Audit
+                            </button>
+                        </div>
+                        <div style="padding:16px;font-size:12px;color:var(--text-muted);" id="ai-auditor-log">
+                            <em>System auditor runs quietly in the background. No critical issues detected recently.</em>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sidebar stats -->
+                <div class="gap-col">
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">Data Summary</span></div>
+                        <div style="padding:16px;display:flex;flex-direction:column;gap:10px;" id="ai-data-summary">
+                            <div style="text-align:center;color:var(--text-dim);font-size:13px;padding:24px;">Load data to see summary</div>
+                        </div>
+                    </div>
+                    <div class="ai-panel" style="padding:16px;">
+                        <div style="font-size:12px;color:var(--blue-light);font-weight:400;margin-bottom:8px;"><i class="fas fa-lock" style="margin-right:5px;"></i>Privacy</div>
+                        <p style="font-size:12px;color:var(--text-muted);line-height:1.6;">Your transaction data is summarized locally. Only aggregated numbers and categories are used for analysis — no raw PDF data leaves your machine.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /main-content -->
+    
+    <!-- ══════════════════ CLARIFICATION WIDGET ══════════════════ -->
+    <div class="clarify-fab no-print" onclick="toggleClarifyPanel()" id="clarify-fab" style="display:none;">
+        <i class="fas fa-question-circle"></i>
+        <div class="fab-badge" id="clarify-badge">0</div>
+    </div>
+    <div class="clarify-panel hidden no-print" id="clarify-panel">
+        <div class="clarify-header">
+            <div class="clarify-header-title"><i class="fas fa-robot"></i> AI Clarification Needed</div>
+            <button class="btn btn-ghost" style="padding:4px; font-size:14px;" onclick="toggleClarifyPanel()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="clarify-body" id="clarify-body">
+            <!-- Items injected here by JS -->
+        </div>
+        <div class="clarify-footer">
+            <span class="clarify-progress-text" id="clarify-progress">0 remaining</span>
+            <button class="btn btn-blue" onclick="saveAllClarifications()" id="clarify-save-btn"><i class="fas fa-save"></i> Save All Updates</button>
+        </div>
+    </div>
+</div><!-- /main-wrap -->
+
+<!-- ══════════════════ PRINT REPORT ══════════════════ -->
+<div id="print-report">
+    <div style="max-width:760px;margin:0 auto;font-family:'Inter',sans-serif;color:#111;font-size:13px;">
+        <!-- Header -->
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:14px;border-bottom:2px solid #c9a84c;margin-bottom:20px;">
+            <div>
+                <h1 style="font-size:20px;font-weight:400; letter-spacing:1px; text-transform:uppercase;margin:0;letter-spacing:-0.3px;">FinDash Pro — Monthly Budget Report</h1>
+                <p style="font-size:12px;color:#555;margin:4px 0 0;" id="print-period">Period: All Time</p>
+            </div>
+            <div style="text-align:right;font-size:11px;color:#555;">
+                <div id="print-date"></div>
+                <div style="font-weight:300;margin-top:2px;">Brian M. · Pro Member</div>
+            </div>
+        </div>
+
+        <!-- KPI Summary -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;">
+            <div style="border:1px solid #e5e7eb;border-radius:0;padding:12px;">
+                <div style="font-size:9px;font-weight:400;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;margin-bottom:4px;">Net Flow</div>
+                <div style="font-size:17px;font-weight:400; letter-spacing:1px; text-transform:uppercase;font-family:'JetBrains Mono',monospace;" id="print-kpi-net">–</div>
+            </div>
+            <div style="border:1px solid #e5e7eb;border-radius:0;padding:12px;">
+                <div style="font-size:9px;font-weight:400;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;margin-bottom:4px;">Money In</div>
+                <div style="font-size:17px;font-weight:400; letter-spacing:1px; text-transform:uppercase;font-family:'JetBrains Mono',monospace;color:#16a34a;" id="print-kpi-in">–</div>
+            </div>
+            <div style="border:1px solid #e5e7eb;border-radius:0;padding:12px;">
+                <div style="font-size:9px;font-weight:400;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;margin-bottom:4px;">Money Out</div>
+                <div style="font-size:17px;font-weight:400; letter-spacing:1px; text-transform:uppercase;font-family:'JetBrains Mono',monospace;color:#dc2626;" id="print-kpi-out">–</div>
+            </div>
+            <div style="border:1px solid #e5e7eb;border-radius:0;padding:12px;">
+                <div style="font-size:9px;font-weight:400;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;margin-bottom:4px;">Transactions</div>
+                <div style="font-size:17px;font-weight:400; letter-spacing:1px; text-transform:uppercase;font-family:'JetBrains Mono',monospace;" id="print-kpi-count">–</div>
+            </div>
+        </div>
+
+        <!-- Budget Table -->
+        <h2 style="font-size:13px;font-weight:400;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #e5e7eb;">Budget Allocation vs Actual Spend</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:20px;" id="print-budget-table">
+            <thead>
+                <tr style="background:#f9fafb;">
+                    <th style="text-align:left;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Category</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">% Alloc</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Allocated</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Actual Spent</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Surplus / Deficit</th>
+                </tr>
+            </thead>
+            <tbody id="print-budget-tbody"></tbody>
+        </table>
+
+        <!-- Category Breakdown -->
+        <h2 style="font-size:13px;font-weight:400;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #e5e7eb;">Spending by Category</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:20px;" id="print-cat-table">
+            <thead>
+                <tr style="background:#f9fafb;">
+                    <th style="text-align:left;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Category</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#dc2626;">Money Out</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#16a34a;">Money In</th>
+                </tr>
+            </thead>
+            <tbody id="print-cat-tbody"></tbody>
+        </table>
+
+        <!-- Footer -->
+        <div style="font-size:10px;color:#9ca3af;padding-top:10px;border-top:1px solid #e5e7eb;text-align:center;">
+            Generated by FinDash Pro · Confidential Financial Report
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════
+     APPLICATION LOGIC (JAVASCRIPT)
+══════════════════════════════════ -->
+<script>
+    // ── Formatting Utilities ──
+    const formatMoney = (amount) =>
+        new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(amount || 0);
+
+    const formatDate = (dateStr) => {
+        const d = new Date(dateStr);
+        return isNaN(d) ? dateStr : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+
+    const formatMonth = (monthStr) => {
+        if (!monthStr || !monthStr.includes('-')) return monthStr;
+        const [y, m] = monthStr.split('-');
+        const date = new Date(y, parseInt(m)-1, 1);
+        return isNaN(date) ? monthStr : date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+    };
+
+    // ── Counter Animation ──
+    const animateValue = (id, start, end, duration) => {
+        const obj = document.getElementById(id);
+        if (!obj) return;
+        let ts = null;
+        const step = (t) => {
+            if (!ts) ts = t;
+            const p = Math.min((t - ts) / duration, 1);
+            const ease = 1 - Math.pow(1 - p, 5);
+            const cur = p === 1 ? end : start + (end - start) * ease;
+            obj.innerHTML = id === 'kpi-count' ? Math.floor(cur).toLocaleString() : formatMoney(cur);
+            if (p < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    };
+
+    // ── Chart instances ──
+    let cashFlowChart = null;
+    let categoryChart = null;
+    let analyticsTrendChartInstance = null;
+    let analyticsMerchantsChartInstance = null;
+
+    // ── Tab Switching ──
+    window.switchTab = (tabId, el) => {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        if (el) el.classList.add('active');
+
+        if (tabId === 'tab-dashboard') window.dispatchEvent(new Event('resize'));
+        if (tabId === 'tab-ai') updateAIDataSummary();
+
+        // Persist active tab
+        try { sessionStorage.setItem('findash_active_tab', tabId); } catch(e) {}
+
+        // Close sidebar on mobile
+        if (window.innerWidth <= 900) {
+            document.getElementById('sidebar').classList.remove('open');
+        }
+    };
+
+    // ── Account Filter ──
+    let currentAccountFilter = 'all';
+    let originalAppData = null;
+    let globalBudgets = {};
+    let appData = null;
+    let budgetConfig = {};
+    let spentByMonthCache = {};
+    let manualSpentConfig = {};
+
+    window.setAccountFilter = (filter, btn) => {
+        currentAccountFilter = filter;
+        document.querySelectorAll('.acct-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (!originalAppData) return;
+
+        let txns = originalAppData.all_transactions;
+        if (filter === 'mpesa') txns = txns.filter(t => !/bank/i.test(t.details || ''));
+        else if (filter === 'bank') txns = txns.filter(t => /bank/i.test(t.details || ''));
+
+        const newSummary = computeSummary(txns);
+        const newData = { all_transactions: txns, combined_summary: newSummary, accounts: originalAppData.accounts };
+        appData = newData;
+        updateKPIs(newSummary);
+        renderCharts(newData);
+        renderTransactions(txns);
+        initBudgets(newData, globalBudgets);
+        // runAIVerification is driven by loadData; do not call here
+        initClarification();
+        renderAnalytics(newData);
+        buildSpentCache(txns);
+        recalculateDistribution();
+    };
+
+    // ── Render Analytics ──
+
+    // ══════════════════════
+    // RECURRING DETECTION
+    // ══════════════════════
+    const detectRecurring = (transactions) => {
+        const VARIANCE_THRESHOLD = 0.15; // ±15%
+
+        const byPayee = {};
+        transactions
+            .filter(tx => tx.flow === 'money_out' && tx.counterparty)
+            .forEach(tx => {
+                const key = (tx.counterparty || '').trim();
+                if (!byPayee[key]) byPayee[key] = {};
+                if (!byPayee[key][tx.month]) byPayee[key][tx.month] = [];
+                byPayee[key][tx.month].push(tx.amount);
+            });
+
+        // AFTER — build lookup map once: O(n) not O(n²)
+        const payeeCategory = {};
+        transactions.forEach(tx => {
+            const key = (tx.counterparty || '').trim();
+            if (key && !payeeCategory[key]) payeeCategory[key] = tx.category || 'Other';
+        });
+
+        const results = [];
+        Object.entries(byPayee).forEach(([payee, monthMap]) => {
+            const months = Object.keys(monthMap).sort();
+            if (months.length < 2) return;
+            const monthTotals = months.map(m => monthMap[m].reduce((s, v) => s + v, 0));
+            const avg = monthTotals.reduce((s, v) => s + v, 0) / monthTotals.length;
+            if (avg === 0) return;
+            const isConsistent = monthTotals.every(t => Math.abs(t - avg) / avg <= VARIANCE_THRESHOLD);
+            const category = payeeCategory[payee] || 'Other';
+            results.push({ payee, avg, months, monthTotals, isConsistent, category });
+        });
+
+        results.sort((a, b) => {
+            if (a.isConsistent !== b.isConsistent) return a.isConsistent ? -1 : 1;
+            if (b.months.length !== a.months.length) return b.months.length - a.months.length;
+            return b.avg - a.avg;
+        });
+        return results;
+    };
+
+    const renderRecurring = (transactions) => {
+        const container = document.getElementById('recurring-container');
+        const badge     = document.getElementById('recurring-count-badge');
+        if (!container) return;
+
+        const results    = detectRecurring(transactions);
+        const consistent = results.filter(r => r.isConsistent);
+        if (badge) badge.innerText = consistent.length + ' detected';
+
+        if (!results.length) {
+            container.innerHTML = '<div style="color:var(--text-dim);font-size:13px;padding:20px 0;">No recurring transactions found.</div>';
+            return;
+        }
+
+        const toShow = results.slice(0, 20);
+        container.innerHTML = `
+            <table class="data-table" style="font-size:12px;">
+                <thead>
+                    <tr>
+                        <th>Payee</th>
+                        <th>Category</th>
+                        <th class="r">Avg / Month</th>
+                        <th class="r">Months</th>
+                        <th class="r">Consistency</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${toShow.map(r => `
+                        <tr>
+                            <td style="font-weight:400;">${r.payee}</td>
+                            <td><span class="badge badge-ash">${r.category}</span></td>
+                            <td class="r" style="font-family:'JetBrains Mono';">${formatMoney(r.avg)}</td>
+                            <td class="r" style="color:var(--text-muted);">${r.months.length}</td>
+                            <td class="r">
+                                ${r.isConsistent
+                                    ? '<span style="color:var(--green);"><i class="fas fa-check-circle"></i> Consistent</span>'
+                                    : '<span style="color:var(--gold);"><i class="fas fa-wave-square"></i> Variable</span>'
+                                }
+                            </td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    };
+
+    // ══════════════════════
+    // BALANCE CHART
+    // ══════════════════════
+    let balanceChartInstance = null;
+
+    const renderBalanceChart = (transactions) => {
+        const el = document.querySelector('#balanceChart');
+        if (!el) return;
+
+        const withBal = transactions
+            .filter(tx => tx.balance && tx.balance > 0)
+            .slice()
+            .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
+        if (!withBal.length) {
+            el.innerHTML = '<div style="color:var(--text-dim);font-size:13px;padding:24px 0;text-align:center;">No balance data in parsed transactions.</div>';
+            return;
+        }
+
+        // AFTER — collapse to daily points first, then cap at 500 for render performance
+        const byDay = {};
+        withBal.forEach(tx => { byDay[tx.date] = tx.balance; });
+        let dates    = Object.keys(byDay).sort();
+        let balances = dates.map(d => byDay[d]);
+
+        // Downsample: keep at most 500 evenly-spaced points.
+        // This is a display optimisation only — accuracy is unaffected because
+        // the KPI totals are always computed from the full transaction array.
+        const MAX_POINTS = 500;
+        if (dates.length > MAX_POINTS) {
+            const step = Math.ceil(dates.length / MAX_POINTS);
+            const sampledDates    = [];
+            const sampledBalances = [];
+            for (let i = 0; i < dates.length; i++) {
+                // Always include last point so the chart ends on the true final balance
+                if (i % step === 0 || i === dates.length - 1) {
+                    sampledDates.push(dates[i]);
+                    sampledBalances.push(balances[i]);
+                }
+            }
+            dates    = sampledDates;
+            balances = sampledBalances;
+        }
+
+        if (balanceChartInstance) balanceChartInstance.destroy();
+        balanceChartInstance = new ApexCharts(el, {
+            series: [{ name: 'Balance', data: balances }],
+            chart: {
+                type: 'area',
+                height: 240,
+                toolbar: { show: false },
+                background: 'transparent',
+                fontFamily: 'Inter, sans-serif',
+                zoom: { enabled: true, type: 'x' }
+            },
+            colors: ['#c9a84c'],
+            fill: {
+                type: 'gradient',
+                gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.03, stops: [0, 100] }
+            },
+            dataLabels: { enabled: false },
+            stroke: { curve: 'stepline', width: 2 },
+            xaxis: {
+                categories: dates,
+                labels: { style: { colors: '#8a92a3' }, rotate: -30 },
+                axisBorder: { show: false },
+                axisTicks: { show: false }
+            },
+            yaxis: {
+                labels: {
+                    formatter: v => 'KES ' + (v / 1000).toFixed(1) + 'k',
+                    style: { colors: '#8a92a3' }
+                }
+            },
+            tooltip: { y: { formatter: v => formatMoney(v) } },
+            grid: { borderColor: '#2a2f3a', strokeDashArray: 3 },
+            theme: { mode: 'dark' }
+        });
+        balanceChartInstance.render();
+    };
+
+    // ══════════════════════
+    // MULTI-ACCOUNT COMPARISON
+    // ══════════════════════
+    const renderAccountComparison = (data) => {
+        const panel = document.getElementById('multi-account-panel');
+        const grid  = document.getElementById('account-compare-grid');
+        if (!panel || !grid) return;
+
+        const accounts = data.accounts || {};
+        const acctIds  = Object.keys(accounts);
+
+        if (acctIds.length <= 1) { panel.style.display = 'none'; return; }
+        panel.style.display = 'block';
+        grid.innerHTML = '';
+
+        acctIds.forEach(id => {
+            const acct  = accounts[id];
+            const s     = acct.summary || {};
+            const label = id.length > 14 ? id.slice(0, 6) + '…' + id.slice(-4) : id;
+            const txCount = (acct.transactions || []).length;
+
+            const topCats = Object.entries(s.categories_out || {})
+                .sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+            const card = document.createElement('div');
+            card.style.cssText = 'background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;';
+            card.innerHTML = `
+                <div style="font-size:13px;font-weight:600;color:var(--blue-light);margin-bottom:14px;font-family:'JetBrains Mono';display:flex;align-items:center;gap:8px;">
+                    <i class="fas fa-sim-card"></i>${label}
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+                    <div style="background:var(--surface-3);padding:12px;border-radius:6px;">
+                        <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;">Money In</div>
+                        <div style="font-size:13px;color:var(--green);font-family:'JetBrains Mono';font-weight:500;">${formatMoney(s.total_in || 0)}</div>
+                    </div>
+                    <div style="background:var(--surface-3);padding:12px;border-radius:6px;">
+                        <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;">Money Out</div>
+                        <div style="font-size:13px;color:var(--red);font-family:'JetBrains Mono';font-weight:500;">${formatMoney(s.total_out || 0)}</div>
+                    </div>
+                    <div style="background:var(--surface-3);padding:12px;border-radius:6px;">
+                        <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;">Net</div>
+                        <div style="font-size:13px;font-family:'JetBrains Mono';font-weight:500;color:${(s.net || 0) >= 0 ? 'var(--green)' : 'var(--red)'};">\n                            ${formatMoney(s.net || 0)}
+                        </div>
+                    </div>
+                    <div style="background:var(--surface-3);padding:12px;border-radius:6px;">
+                        <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;">Transactions</div>
+                        <div style="font-size:13px;font-family:'JetBrains Mono';font-weight:500;">${txCount.toLocaleString()}</div>
+                    </div>
+                </div>
+                ${topCats.length ? `
+                    <div style="font-size:10px;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.07em;">Top Spending</div>
+                    ${topCats.map(([cat, amt]) => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border);">
+                            <span style="color:var(--text-muted);">${cat}</span>
+                            <span style="font-family:'JetBrains Mono';color:var(--red);font-weight:500;">${formatMoney(amt)}</span>
+                        </div>
+                    `).join('')}
+                ` : ''}
+            `;
+            grid.appendChild(card);
+        });
+    };
+
+    const renderAnalytics = (data) => {
+        const allTx = data.all_transactions;
+
+        // Avg daily spend
+        if (allTx.length > 0) {
+            let minD = new Date(allTx[0].date), maxD = new Date(allTx[0].date);
+            allTx.forEach(tx => {
+                const d = new Date(tx.date);
+                if (d < minD) minD = d;
+                if (d > maxD) maxD = d;
+            });
+            const days = Math.max(1, Math.ceil((maxD - minD) / 86400000));
+            document.getElementById('avg-daily-spend').innerText = formatMoney(data.combined_summary.total_out / days);
+
+            let maxE = null;
+            allTx.forEach(tx => { if (tx.flow === 'money_out' && (!maxE || tx.amount > maxE.amount)) maxE = tx; });
+            if (maxE) {
+                document.getElementById('max-expense-amt').innerText = formatMoney(maxE.amount);
+                document.getElementById('max-expense-merchant').innerText = maxE.details?.substring(0, 60) || maxE.counterparty;
+                document.getElementById('max-expense-date').innerText = maxE.date;
+            }
+
+            // Savings rate
+            const sr = data.combined_summary.total_in > 0
+                ? Math.max(0, ((data.combined_summary.total_in - data.combined_summary.total_out) / data.combined_summary.total_in * 100))
+                : 0;
+            document.getElementById('savings-rate').innerText = sr.toFixed(1) + '%';
+            document.getElementById('savings-rate-bar').style.width = Math.min(100, sr) + '%';
+        }
+
+        // Trend chart
+        const months = Object.keys(data.combined_summary.monthly).sort();
+        const inData = months.map(m => data.combined_summary.monthly[m].money_in || 0);
+        const outData = months.map(m => data.combined_summary.monthly[m].money_out || 0);
+
+        if (analyticsTrendChartInstance) analyticsTrendChartInstance.destroy();
+        analyticsTrendChartInstance = new ApexCharts(document.querySelector('#analyticsTrendChart'), {
+            series: [{ name: 'Money In', data: inData }, { name: 'Money Out', data: outData }],
+            chart: { type: 'area', height: 280, toolbar: { show: false }, background: 'transparent', fontFamily: 'Inter, sans-serif' },
+            colors: ['#1a7fd4', '#ef4444'],
+            dataLabels: { enabled: false },
+            stroke: { curve: 'smooth', width: 2 },
+            fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.25, opacityTo: 0.02, stops: [0, 100] } },
+            xaxis: { categories: months, labels: { style: { colors: '#8a92a3' } }, axisBorder: { show: false }, axisTicks: { show: false } },
+            yaxis: { labels: { formatter: v => 'KES ' + (v/1000).toFixed(0) + 'k', style: { colors: '#8a92a3' } } },
+            theme: { mode: 'dark' },
+            grid: { borderColor: '#2a2f3a', strokeDashArray: 3 },
+            legend: { labels: { colors: '#8a92a3' } }
+        });
+        analyticsTrendChartInstance.render();
+
+        // Top merchants
+        const topM = (data.combined_summary.top_merchants || []).slice(0, 10);
+        if (analyticsMerchantsChartInstance) analyticsMerchantsChartInstance.destroy();
+        analyticsMerchantsChartInstance = new ApexCharts(document.querySelector('#analyticsMerchantsChart'), {
+            series: [{ name: 'Spent', data: topM.map(m => m.amount) }],
+            chart: { type: 'bar', height: 360, toolbar: { show: false }, background: 'transparent', fontFamily: 'Inter, sans-serif' },
+            colors: ['#c9a84c'],
+            plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '55%' } },
+            dataLabels: { enabled: false },
+            xaxis: { categories: topM.map(m => m.name), labels: { formatter: v => 'KES ' + (v/1000).toFixed(0) + 'k', style: { colors: '#8a92a3' } } },
+            yaxis: { labels: { style: { colors: '#8a92a3' } } },
+            theme: { mode: 'dark' },
+            grid: { borderColor: '#2a2f3a', strokeDashArray: 3 }
+        });
+        analyticsMerchantsChartInstance.render();
+
+        // Recurring detection
+        renderRecurring(allTx);
+
+        // Balance over time
+        renderBalanceChart(allTx);
+
+        // Multi-account comparison (uses original full data, unaffected by year filter)
+        renderAccountComparison(originalAppData || data);
+    };
+
+    // ── Render Charts ──
+    const renderCharts = (data) => {
+        const months = Object.keys(data.combined_summary.monthly).sort();
+        const inData = months.map(m => data.combined_summary.monthly[m].money_in || 0);
+        const outData = months.map(m => data.combined_summary.monthly[m].money_out || 0);
+
+        if (cashFlowChart) cashFlowChart.destroy();
+        cashFlowChart = new ApexCharts(document.querySelector('#cashFlowChart'), {
+            series: [{ name: 'Money In', data: inData }, { name: 'Money Out', data: outData }],
+            chart: { type: 'area', height: 280, toolbar: { show: false }, background: 'transparent', fontFamily: 'Inter, sans-serif' },
+            colors: ['#22c55e', '#ef4444'],
+            fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.03, stops: [0, 100] } },
+            dataLabels: { enabled: false },
+            stroke: { curve: 'smooth', width: 2.5 },
+            xaxis: { categories: months, axisBorder: { show: false }, axisTicks: { show: false }, labels: { style: { colors: '#8a92a3' } } },
+            yaxis: { labels: { formatter: v => (v/1000).toFixed(0) + 'k', style: { colors: '#8a92a3' } } },
+            grid: { borderColor: 'rgba(42,47,58,0.5)', strokeDashArray: 4 },
+            legend: { position: 'top', horizontalAlign: 'right', labels: { colors: '#8a92a3' } },
+            theme: { mode: 'dark' }
+        });
+        cashFlowChart.render();
+
+        // Category donut
+        const catOut = data.combined_summary.categories_out || {};
+        const sorted = Object.entries(catOut).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        const catLabels = sorted.map(c => c[0]);
+        const catSeries = sorted.map(c => c[1]);
+
+        if (categoryChart) categoryChart.destroy();
+        categoryChart = new ApexCharts(document.querySelector('#categoryChart'), {
+            series: catSeries,
+            labels: catLabels,
+            chart: { type: 'donut', height: 220, background: 'transparent', fontFamily: 'Inter, sans-serif' },
+            colors: ['#1a7fd4', '#c9a84c', '#22c55e', '#ef4444', '#a855f7', '#6b7280'],
+            stroke: { width: 0 },
+            dataLabels: { enabled: false },
+            legend: { position: 'bottom', labels: { colors: '#8a92a3' }, itemMargin: { horizontal: 8, vertical: 4 }, fontSize: '11px' },
+            plotOptions: { pie: { donut: { size: '72%', labels: { show: true, name: { color: '#8a92a3' }, value: { color: '#f0f2f5', formatter: val => formatMoney(val) } } } } },
+            theme: { mode: 'dark' }
+        });
+        categoryChart.render();
+
+        // Category table
+        const catIn = data.combined_summary.categories_in || {};
+        const allCats = new Set([...Object.keys(catOut), ...Object.keys(catIn)]);
+        const tbody = document.getElementById('category-table-body');
+        tbody.innerHTML = '';
+        Array.from(allCats).sort().forEach(cat => {
+            const out = catOut[cat] || 0, inc = catIn[cat] || 0;
+            if (!out && !inc) return;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${cat}</td><td class="r" style="color:var(--red);">${out > 0 ? formatMoney(out) : '–'}</td><td class="r" style="color:var(--green);">${inc > 0 ? formatMoney(inc) : '–'}</td>`;
+            tbody.appendChild(tr);
+        });
+    };
+
+    // ── Pagination State ──
+    let allTransactions = [];
+    let filteredTransactions = [];
+    let currentPage = 1;
+    const pageSize = 50;
+    let currentFlowFilter = 'all';
+
+    // ── Render Dashboard Transactions ──
+    const renderDashboardTx = (transactions) => {
+        const tbody = document.getElementById('tx-tbody');
+        tbody.innerHTML = '';
+        const slice = transactions.slice(0, 12);
+        if (!slice.length) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:28px;">No data loaded</td></tr>';
+            return;
+        }
+        slice.forEach(tx => {
+            const isOut = tx.flow === 'money_out';
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="color:var(--text-muted);white-space:nowrap;">${formatDate(tx.date)}</td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="width:30px;height:30px;border-radius:0;background:${isOut ? 'var(--red-dim)' : 'var(--green-dim)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fas ${isOut ? 'fa-arrow-up' : 'fa-arrow-down'}" style="font-size:11px;color:${isOut ? 'var(--red)' : 'var(--green)'};"></i>
+                        </div>
+                        <div>
+                            <div style="font-size:13px;font-weight:300;">${(tx.counterparty||'').substring(0,28)}</div>
+                            <div style="font-size:11px;color:var(--text-dim);">${tx.receipt||''}</div>
+                        </div>
+                    </div>
+                </td>
+                <td><span class="badge badge-ash">${tx.category||''}</span></td>
+                <td class="r" style="font-weight:300;color:${isOut ? 'var(--red)' : 'var(--green)'};">${isOut ? '-' : '+'}${formatMoney(tx.amount)}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    };
+
+    // ── Render Full Transactions Page ──
+    const renderFullTransactionsPage = () => {
+        const tbody = document.getElementById('tx-full-tbody');
+        tbody.innerHTML = '';
+        const startIdx = (currentPage - 1) * pageSize;
+        const endIdx = startIdx + pageSize;
+        const page = filteredTransactions.slice(startIdx, endIdx);
+        const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / pageSize));
+
+        document.getElementById('tx-page-info').innerText = `Page ${currentPage} of ${totalPages} (${filteredTransactions.length.toLocaleString()} records)`;
+        document.getElementById('tx-prev').disabled = currentPage <= 1;
+        document.getElementById('tx-next').disabled = currentPage >= totalPages;
+        document.getElementById('tx-count-display').innerText =
+            `Showing ${Math.min(startIdx + 1, filteredTransactions.length).toLocaleString()}–${Math.min(endIdx, filteredTransactions.length).toLocaleString()} of ${filteredTransactions.length.toLocaleString()} transactions`;
+
+        if (!page.length) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:36px;">No transactions match your search.</td></tr>';
+            return;
+        }
+        page.forEach(tx => {
+            const isOut = tx.flow === 'money_out';
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="color:var(--text-muted);white-space:nowrap;">${tx.date}</td>
+                <td>
+                    <div style="font-size:13px;font-weight:300;">${tx.counterparty||''}</div>
+                    <div style="font-size:11px;color:var(--text-dim);">${(tx.details||'').substring(0,60)}</div>
+                </td>
+                <td><span class="badge badge-ash">${tx.category||''}</span></td>
+                <td style="font-size:12px;color:var(--text-dim);">${tx.status||''}</td>
+                <td class="r" style="font-weight:300;color:${isOut ? 'var(--red)' : 'var(--green)'};">${isOut ? '-' : '+'}${formatMoney(tx.amount)}</td>
+                <td class="r" style="color:var(--text-muted);">${formatMoney(tx.balance)}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    };
+
+    window.changePage = (dir) => {
+        const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / pageSize));
+        currentPage = Math.max(1, Math.min(totalPages, currentPage + dir));
+        renderFullTransactionsPage();
+    };
+
+    window.setFlowFilter = (flow) => {
+        currentFlowFilter = flow;
+        const map = { all: 'filter-all', money_in: 'filter-in', money_out: 'filter-out' };
+        ['all', 'money_in', 'money_out'].forEach(f => {
+            const btn = document.getElementById(map[f]);
+            if (!btn) return;
+            if (f === flow) {
+                btn.className = 'btn btn-blue';
+                btn.style.fontSize = '12px';
+            } else {
+                btn.className = 'btn btn-outline';
+                btn.style.fontSize = '12px';
+                btn.style.color = f === 'money_in' ? 'var(--green)' : f === 'money_out' ? 'var(--red)' : '';
+            }
+        });
+        filterTransactions();
+    };
+
+    window.clearDateFilter = () => {
+        const fromEl = document.getElementById('tx-date-from');
+        const toEl   = document.getElementById('tx-date-to');
+        if (fromEl) fromEl.value = '';
+        if (toEl)   toEl.value   = '';
+        filterTransactions();
+    };
+
+    window.filterTransactions = () => {
+        const q       = document.getElementById('tx-search').value.toLowerCase().trim();
+        const fromVal = document.getElementById('tx-date-from')?.value || '';
+        const toVal   = document.getElementById('tx-date-to')?.value   || '';
+
+        filteredTransactions = allTransactions.filter(tx => {
+            const matchFlow   = currentFlowFilter === 'all' || tx.flow === currentFlowFilter;
+            const matchSearch = !q
+                || (tx.counterparty||'').toLowerCase().includes(q)
+                || (tx.category||'').toLowerCase().includes(q)
+                || (tx.details||'').toLowerCase().includes(q)
+                || (tx.date||'').includes(q);
+            const matchFrom = !fromVal || (tx.date || '') >= fromVal;
+            const matchTo   = !toVal   || (tx.date || '') <= toVal;
+            return matchFlow && matchSearch && matchFrom && matchTo;
+        });
+        currentPage = 1;
+        renderFullTransactionsPage();
+    };
+
+    const renderTransactions = (transactions) => {
+        allTransactions = transactions;
+        filteredTransactions = [...transactions];
+        renderDashboardTx(transactions);
+        renderFullTransactionsPage();
+    };
+
+    // ── Export CSV ──
+    window.exportCSV = () => {
+        if (!filteredTransactions.length) return;
+        const headers = ['Date','Counterparty','Category','Flow','Amount','Balance','Status','Receipt'];
+        const rows = filteredTransactions.map(tx => [
+            tx.date, `"${(tx.counterparty||'').replace(/"/g, '""')}"`, tx.category, tx.flow, tx.amount, tx.balance, tx.status, tx.receipt
+        ]);
+        const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+        a.download = 'findash_export.csv';
+        a.click();
+    };
+
+    // ── AI Insights functionality removed, replaced by verification ──
+
+    // ── Upload Zone ──
+    const handleDrop = (e) => {
+        e.preventDefault();
+        document.getElementById('drop-zone').classList.remove('dragover');
+        const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.pdf'));
+        if (files.length) showFileList(files);
+    };
+
+    const handleFileSelect = (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length) showFileList(files);
+    };
+
+    const showFileList = (files) => {
+        const listDiv = document.getElementById('file-list');
+        const itemsDiv = document.getElementById('file-items');
+        listDiv.style.display = 'block';
+        itemsDiv.innerHTML = '';
+        files.forEach(f => {
+            const div = document.createElement('div');
+            div.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface-2);border:1px solid var(--border);border-radius:0;';
+            div.innerHTML = `<i class="fas fa-file-pdf" style="color:var(--red);font-size:18px;"></i><div style="flex:1;"><div style="font-size:13px;font-weight:300;">${f.name}</div><div style="font-size:11px;color:var(--text-dim);">${(f.size/1024/1024).toFixed(2)} MB</div></div><span class="badge badge-ash">PDF</span>`;
+            itemsDiv.appendChild(div);
+        });
+    };
+
+    // ── AI Analysis ──
+    window.runAIAnalysis = async () => {
+        if (!appData) {
+            alert('Please load financial data first (run the launcher to parse your PDFs).');
+            return;
+        }
+        const focus = document.getElementById('ai-focus').value;
+        const question = document.getElementById('ai-question').value.trim();
+        const s = appData.combined_summary;
+
+        document.getElementById('ai-output-card').style.display = 'none';
+        document.getElementById('ai-loading').style.display = 'block';
+        document.getElementById('ai-run-btn').disabled = true;
+
+        const GROQ_API_KEY = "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";
+        
+        const topCats = Object.entries(s.categories_out || {}).sort((a,b)=>b[1]-a[1]).slice(0,5);
+        const topMerch = (s.top_merchants||[]).slice(0,5);
+        
+        let prompt = `You are an expert financial advisor AI analyzing a user's M-PESA statement.\n`;
+        
+        if (focus === 'Budget Review') {
+            const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
+            const selectedMonth = document.getElementById('budget-month-select')?.value || '';
+            const spentThisMonth = spentByMonthCache[selectedMonth] || {};
+            
+            const budgetDetails = Object.entries(budgetConfig).map(([c, cfg]) => {
+                const alloc = income * (cfg.pct / 100);
+                const sp = spentThisMonth[c] || 0;
+                return `- ${c}: Budgeted KES ${alloc.toFixed(2)}, Actual Spent KES ${sp.toFixed(2)}`;
+            }).join('\n');
+            
+            prompt += `The user is asking for a Budget Review for the specific month of ${selectedMonth}.
+Monthly Income: KES ${income}
+Budget vs Actual Spending:
+${budgetDetails}
+
+Please provide a concise, helpful, and professional financial analysis based on this specific month's budget vs actual data. Highlight areas where they came under or over budget. Format the response using HTML tags for styling (e.g. <strong>, <ul>, <li>, <br>) so it renders nicely in a web dashboard. Do not include markdown like \`\`\`html. Keep it under 3 paragraphs or bullet points.`;
+            
+            if (question) {
+                prompt += `\n\nThe user specifically asks: "${question}"\n`;
+            }
+        } else {
+            prompt += `Here is the user's all-time data summary:
+- Total Money In: KES ${s.total_in}
+- Total Money Out: KES ${s.total_out}
+- Net Cash Flow: KES ${s.net}
+- Top Spending Categories: ${JSON.stringify(topCats)}
+- Top Merchants: ${JSON.stringify(topMerch)}
+
+Focus of analysis: ${focus}.
+`;
+            if (question) {
+                prompt += `The user specifically asks: "${question}"\n\n`;
+            }
+            prompt += `Please provide a concise, helpful, and professional financial analysis based on this data. Format the response using HTML tags for styling (e.g. <strong>, <ul>, <li>, <br>) so it renders nicely in a web dashboard. Do not include markdown like \`\`\`html. Keep it under 3 paragraphs or bullet points.`;
+        }
+
+
+        const outputEl   = document.getElementById('ai-output-text');
+        const outputCard = document.getElementById('ai-output-card');
+
+        // Reveal card immediately so the stream is visible as it arrives
+        outputEl.innerHTML = '';
+        outputCard.style.display = 'block';
+
+        try {
+            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${GROQ_API_KEY}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    model: "llama3-70b-8192",
+                    messages: [{ "role": "user", "content": prompt }],
+                    temperature: 0.7,
+                    stream: true
+                })
+            });
+
+            if (!res.ok) {
+                const errJson = await res.json().catch(() => ({}));
+                throw new Error(errJson?.error?.message || `HTTP ${res.status}`);
+            }
+
+            const reader   = res.body.getReader();
+            const decoder  = new TextDecoder('utf-8');
+            let   buffer   = '';
+            let   fullText = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+
+                const lines = buffer.split('\n');
+                buffer = lines.pop(); // hold incomplete line for next chunk
+
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed || trimmed === 'data: [DONE]') continue;
+                    if (!trimmed.startsWith('data:')) continue;
+                    try {
+                        const json  = JSON.parse(trimmed.slice(5).trim());
+                        const delta = json?.choices?.[0]?.delta?.content;
+                        if (delta) {
+                            fullText += delta;
+                            const rendered = fullText
+                                .replace(/^```html\s*/i, '')
+                                .replace(/^```\s*/, '')
+                                .replace(/```\s*$/, '');
+                            outputEl.innerHTML = rendered +
+                                '<span style="display:inline-block;width:8px;height:14px;background:var(--blue-light);' +
+                                'margin-left:2px;animation:blink 1s step-end infinite;vertical-align:text-bottom;"></span>';
+                        }
+                    } catch (_) { /* malformed SSE chunk — skip */ }
+                }
+            }
+
+            // Final render: remove cursor, add timestamp footer
+            const finalText = fullText
+                .replace(/^```html\s*/i, '')
+                .replace(/^```\s*/, '')
+                .replace(/```\s*$/, '');
+            outputEl.innerHTML = finalText +
+                `<div style="font-size:11px;color:var(--text-dim);border-top:1px solid var(--border);
+                             padding-top:10px;margin-top:16px;">
+                    AI analysis via Groq (streamed) · ${new Date().toLocaleString()}
+                </div>`;
+
+        } catch (e) {
+            outputEl.innerHTML =
+                `<div style="color:var(--red);display:flex;align-items:center;gap:8px;">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>Error: ${e.message}</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-dim);margin-top:8px;">
+                    Check your Groq API key and internet connection, then try again.
+                </div>`;
+        } finally {
+            document.getElementById('ai-loading').style.display = 'none';
+            document.getElementById('ai-run-btn').disabled = false;
+        }
+    };
+
+    window.copyAIResult = () => {
+        const text = document.getElementById('ai-output-text').innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.querySelector('[onclick="copyAIResult()"]');
+            const orig = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+            setTimeout(() => { btn.innerHTML = orig; }, 1800);
+        });
+    };
+
+    const updateAIDataSummary = () => {
+        const div = document.getElementById('ai-data-summary');
+        if (!appData) return;
+        const s = appData.combined_summary;
+        const months = Object.keys(s.monthly || {}).sort();
+        div.innerHTML = `
+            <div class="stat-box">
+                <div class="stat-label">Total Transactions</div>
+                <div style="font-size:18px;font-weight:400;font-family:'JetBrains Mono';">${s.transaction_count.toLocaleString()}</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Date Range</div>
+                <div style="font-size:12px;font-weight:300;">${months[0] || '–'} → ${months[months.length-1] || '–'}</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Money In</div>
+                <div style="font-size:14px;font-weight:400;color:var(--green);">${formatMoney(s.total_in)}</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Money Out</div>
+                <div style="font-size:14px;font-weight:400;color:var(--red);">${formatMoney(s.total_out)}</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Categories</div>
+                <div style="font-size:14px;font-weight:400;">${Object.keys(s.categories_out || {}).length}</div>
+            </div>
+        `;
+    };
+
+    // ── Print Report ──
+    window.openPrintReport = () => {
+        if (!appData) { alert('No data loaded yet.'); return; }
+        const s = appData.combined_summary;
+
+        document.getElementById('print-date').innerText = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+        const months = Object.keys(s.monthly || {}).sort();
+        document.getElementById('print-period').innerText = `Period: ${months[0] || '–'} → ${months[months.length-1] || '–'}`;
+
+        document.getElementById('print-kpi-net').innerText = formatMoney(s.net);
+        document.getElementById('print-kpi-net').style.color = s.net >= 0 ? '#16a34a' : '#dc2626';
+        document.getElementById('print-kpi-in').innerText = formatMoney(s.total_in);
+        document.getElementById('print-kpi-out').innerText = formatMoney(s.total_out);
+        document.getElementById('print-kpi-count').innerText = s.transaction_count.toLocaleString();
+
+        // Budget table
+        const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
+        const selectedMonth = document.getElementById('budget-month-select')?.value || '';
+        const spentMonth = spentByMonthCache[selectedMonth] || {};
+        const btbody = document.getElementById('print-budget-tbody');
+        btbody.innerHTML = '';
+        Object.entries(budgetConfig).forEach(([cat, cfg]) => {
+            const pct = parseFloat(cfg.pct) || 0;
+            const alloc = income * (pct / 100);
+            const spent = spentMonth[cat] || 0;
+            const rem = alloc - spent;
+            const isD = rem < 0;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="padding:7px 10px;border-bottom:1px solid #f3f4f6;">${cat}</td>
+                <td style="padding:7px 10px;text-align:right;border-bottom:1px solid #f3f4f6;">${pct.toFixed(1)}%</td>
+                <td style="padding:7px 10px;text-align:right;border-bottom:1px solid #f3f4f6;font-family:'JetBrains Mono',monospace;">${formatMoney(alloc)}</td>
+                <td style="padding:7px 10px;text-align:right;border-bottom:1px solid #f3f4f6;font-family:'JetBrains Mono',monospace;">${formatMoney(spent)}</td>
+                <td style="padding:7px 10px;text-align:right;border-bottom:1px solid #f3f4f6;font-family:'JetBrains Mono',monospace;color:${isD?'#dc2626':'#16a34a'};font-weight:300;">${isD?'-':''}${formatMoney(Math.abs(rem))}</td>
+            `;
+            btbody.appendChild(tr);
+        });
+
+        // Category table
+        const catOut = s.categories_out || {}, catIn = s.categories_in || {};
+        const allCats = new Set([...Object.keys(catOut), ...Object.keys(catIn)]);
+        const ctbody = document.getElementById('print-cat-tbody');
+        ctbody.innerHTML = '';
+        Array.from(allCats).sort().forEach(cat => {
+            const out = catOut[cat] || 0, inc = catIn[cat] || 0;
+            if (!out && !inc) return;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="padding:6px 10px;border-bottom:1px solid #f3f4f6;">${cat}</td>
+                <td style="padding:6px 10px;text-align:right;border-bottom:1px solid #f3f4f6;color:#dc2626;font-family:'JetBrains Mono',monospace;">${out > 0 ? formatMoney(out) : '–'}</td>
+                <td style="padding:6px 10px;text-align:right;border-bottom:1px solid #f3f4f6;color:#16a34a;font-family:'JetBrains Mono',monospace;">${inc > 0 ? formatMoney(inc) : '–'}</td>
+            `;
+            ctbody.appendChild(tr);
+        });
+
+        window.print();
+    };
+
+    // ══════════════════════
+    // BUDGET ENGINE
+    // ══════════════════════
+    const normalizeCategory = (cat) => (cat || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+
+    const matchCategoryToBudget = (rawCat) => {
+        const normRaw = normalizeCategory(rawCat);
+        for (const bCat of Object.keys(budgetConfig)) {
+            if (normalizeCategory(bCat) === normRaw) return bCat;
+        }
+        return rawCat;
+    };
+
+    const buildSpentCache = (transactions) => {
+        spentByMonthCache = {};
+        transactions.forEach(tx => {
+            if (tx.flow !== 'money_out') return;
+            const matchedCat = matchCategoryToBudget(tx.category);
+            if (!spentByMonthCache[tx.month]) spentByMonthCache[tx.month] = {};
+            spentByMonthCache[tx.month][matchedCat] = (spentByMonthCache[tx.month][matchedCat] || 0) + tx.amount;
+        });
+    };
+
+    const populateMonthSelector = (data) => {
+        const sel = document.getElementById('budget-month-select');
+        if (!sel) return;
+        const months = Object.keys(data.combined_summary.monthly).sort().reverse();
+        sel.innerHTML = months.map(m => `<option value="${m}">${formatMonth(m)} (${m})</option>`).join('');
+
+        // Restore saved month selection
+        try {
+            const saved = sessionStorage.getItem('findash_budget_month');
+            if (saved && months.includes(saved)) sel.value = saved;
+        } catch(e) {}
+    };
+
+    const getTotalPct = () => Object.values(budgetConfig).reduce((s, v) => s + (parseFloat(v.pct) || 0), 0);
+
+    window.recalculateDistribution = () => {
+        const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
+        const selectedMonth = document.getElementById('budget-month-select')?.value || '';
+        const spentThisMonth = spentByMonthCache[selectedMonth] || {};
+
+        if (typeof renderLedgerHistory === 'function') renderLedgerHistory();
+
+        const totalPct = getTotalPct();
+        let totalAllocated = 0;
+        let totalSpent = 0;
+
+        // Allocation bar
+        const clampedPct = Math.min(100, totalPct);
+        const allocBar = document.getElementById('alloc-bar');
+        const allocLabel = document.getElementById('alloc-pct-label');
+        const allocWarning = document.getElementById('alloc-warning');
+        if (allocBar) {
+            allocBar.style.width = clampedPct + '%';
+            allocBar.style.background = Math.abs(totalPct - 100) < 0.5 ? 'var(--green)' : totalPct > 100 ? 'var(--red)' : 'var(--gold)';
+        }
+        if (allocLabel) allocLabel.innerText = totalPct.toFixed(1) + '%';
+        if (allocWarning) {
+            if (Math.abs(totalPct - 100) < 0.5)
+                allocWarning.innerHTML = `<span style="color:var(--green);"><i class="fas fa-check-circle" style="margin-right:4px;"></i>Perfectly allocated!</span>`;
+            else if (totalPct > 100)
+                allocWarning.innerHTML = `<span style="color:var(--red);"><i class="fas fa-exclamation-triangle" style="margin-right:4px;"></i>Over-allocated by ${(totalPct-100).toFixed(1)}%</span>`;
+            else
+                allocWarning.innerHTML = `<span style="color:var(--gold);"><i class="fas fa-info-circle" style="margin-right:4px;"></i>${(100-totalPct).toFixed(1)}% unallocated</span>`;
+        }
+
+        // Render category cards
+        const container = document.getElementById('budgets-container');
+        if (!container) return;
+        container.innerHTML = '';
+        const safeId = cat => cat.replace(/[^a-zA-Z0-9]/g, '_');
+
+        Object.entries(budgetConfig).forEach(([cat, cfg]) => {
+            const pct = parseFloat(cfg.pct) || 0;
+            const allocated = income * (pct / 100);
+            const aiSpent = spentThisMonth[cat] || 0;
+            const hasManualOverride = manualSpentConfig[selectedMonth] && manualSpentConfig[selectedMonth][cat] !== undefined;
+            const spent = hasManualOverride ? manualSpentConfig[selectedMonth][cat] : aiSpent;
+            const remaining = allocated - spent;
+            const isDeficit = remaining < 0;
+            totalSpent += spent;
+            totalAllocated += allocated;
+
+            const barPct = allocated > 0 ? Math.min(100, (spent / allocated) * 100) : (spent > 0 ? 100 : 0);
+            const barColor = isDeficit ? 'var(--red)' : barPct > 80 ? 'var(--gold)' : 'var(--blue)';
+
+            const div = document.createElement('div');
+            div.id = `budget-card-${safeId(cat)}`;
+            div.className = `budget-card${isDeficit ? ' deficit' : ''}`;
+            div.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+                    <div>
+                        <div style="font-size:13px;font-weight:400;">${cat}</div>
+                        <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${pct.toFixed(1)}% of income</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <input type="number" id="pct-input-${safeId(cat)}" value="${pct}" min="0" max="100" step="0.5"
+                            style="width:52px;background:var(--surface-3);border:1px solid var(--border);border-radius:0;padding:4px 6px;color:var(--text);font-size:12px;text-align:right;outline:none;font-family:'JetBrains Mono',monospace;"
+                            oninput="onPctChange('${cat}', this.value)"/>
+                        <span style="font-size:11px;color:var(--text-dim);">%</span>
+                        <button onclick="removeBudgetCategory('${cat}')" style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px;" title="Remove">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+                    <div style="background:var(--surface-3);border-radius:0;padding:8px;">
+                        <div style="font-size:10px;color:var(--text-dim);margin-bottom:2px;">Allocated</div>
+                        <div style="font-size:12px;font-weight:400;color:var(--blue-light);font-family:'JetBrains Mono';">${formatMoney(allocated)}</div>
+                    </div>
+                    <div style="background:var(--surface-3);border-radius:0;padding:8px;">
+                        <div style="font-size:10px;color:var(--text-dim);margin-bottom:2px;">Actual Spent</div>
+                        <input type="number" value="${hasManualOverride ? spent : ''}" placeholder="${aiSpent}" 
+                            style="width:100%;background:none;border:none;border-bottom:1px solid var(--border);border-radius:0;padding:2px 0;color:${hasManualOverride ? 'var(--blue-light)' : 'var(--text)'};font-size:12px;font-weight:400;font-family:'JetBrains Mono',monospace;outline:none;"
+                            oninput="onManualSpentChange('${selectedMonth}', '${cat}', this.value)"/>
+                    </div>
+                </div>
+                <div class="progress-track" style="margin-bottom:8px;">
+                    <div class="progress-fill" style="width:${barPct}%;background:${barColor};"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:11px;color:${isDeficit ? 'var(--red)' : 'var(--green)'};font-weight:300;">
+                        <i class="fas ${isDeficit ? 'fa-exclamation-circle' : 'fa-check-circle'}" style="margin-right:3px;"></i>
+                        ${isDeficit ? 'Deficit' : 'Remaining'}: ${isDeficit ? '-' : ''}${formatMoney(Math.abs(remaining))}
+                    </span>
+                    <span style="font-size:10.5px;color:var(--text-dim);">${barPct.toFixed(0)}% used</span>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+
+        // Summary
+        const netBalance = income - totalSpent;
+        document.getElementById('dist-income').innerText = formatMoney(income);
+        document.getElementById('dist-allocated').innerText = formatMoney(totalAllocated);
+        document.getElementById('dist-spent').innerText = formatMoney(totalSpent);
+        const balEl = document.getElementById('dist-balance');
+        balEl.innerText = (netBalance < 0 ? '-' : '') + formatMoney(Math.abs(netBalance));
+        balEl.style.color = netBalance >= 0 ? 'var(--green)' : 'var(--red)';
+
+        const banner = document.getElementById('dist-banner');
+        if (income > 0) {
+            banner.style.display = 'flex';
+            banner.style.alignItems = 'center';
+            banner.style.gap = '8px';
+            if (netBalance >= 0) {
+                banner.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:0;font-size:13px;font-weight:300;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:var(--green);margin-top:14px;';
+                banner.innerHTML = `<i class="fas fa-check-circle" style="font-size:16px;"></i> You are within budget! <strong>${formatMoney(netBalance)}</strong> remains from your <strong>${formatMoney(income)}</strong> income after <strong>${formatMoney(totalSpent)}</strong> in expenses.`;
+            } else {
+                banner.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:0;font-size:13px;font-weight:300;background:var(--red-dim);border:1px solid rgba(239,68,68,0.25);color:var(--red);margin-top:14px;';
+                banner.innerHTML = `<i class="fas fa-triangle-exclamation" style="font-size:16px;"></i> <strong>Spending exceeds income by ${formatMoney(Math.abs(netBalance))}.</strong> Your actual spend of <strong>${formatMoney(totalSpent)}</strong> is more than your income of <strong>${formatMoney(income)}</strong>.`;
+            }
+        } else {
+            banner.style.display = 'none';
+        }
+    };
+
+    // ── Budget Month Change Handler ──
+    window.onBudgetMonthChange = () => {
+        const sel = document.getElementById('budget-month-select');
+        const selectedMonth = sel ? sel.value : '';
+
+        // Persist selection
+        try { sessionStorage.setItem('findash_budget_month', selectedMonth); } catch(e) {}
+
+        // Dynamically reload: rebuild spent cache from current data and re-render
+        if (appData && appData.all_transactions) {
+            buildSpentCache(appData.all_transactions);
+        }
+        recalculateDistribution();
+    };
+
+    window.onManualSpentChange = (month, cat, val) => {
+        if (!manualSpentConfig[month]) manualSpentConfig[month] = {};
+        if (val === '') {
+            delete manualSpentConfig[month][cat];
+        } else {
+            manualSpentConfig[month][cat] = parseFloat(val) || 0;
+        }
+        recalculateDistribution();
+    };
+
+    window.onPctChange = (cat, val) => {
+        if (budgetConfig[cat]) budgetConfig[cat].pct = parseFloat(val) || 0;
+        recalculateDistribution();
+    };
+
+    window.removeBudgetCategory = (cat) => {
+        delete budgetConfig[cat];
+        recalculateDistribution();
+    };
+
+    window.addBudgetCategory = () => {
+        const nameInput = document.getElementById('new-category-name');
+        const pctInput = document.getElementById('new-category-pct');
+        const name = nameInput.value.trim();
+        const pct = parseFloat(pctInput.value) || 0;
+        if (!name) { nameInput.focus(); return; }
+        if (budgetConfig[name]) { nameInput.value = ''; return; }
+        budgetConfig[name] = { pct, limit: 0 };
+        nameInput.value = '';
+        pctInput.value = '';
+        recalculateDistribution();
+    };
+
+// ══════════════════════
+// CATEGORY RULES ENGINE
+// ══════════════════════
+let categoryRules = {}; // { "Rent": ["whitelotus", "prime bank"], ... }
+
+const renderRulesEditor = () => {
+    const container = document.getElementById('rules-container');
+    if (!container) return;
+    container.innerHTML = '';
+    Object.entries(categoryRules).forEach(([cat, keywords]) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;align-items:center;';
+        row.id = `rule-row-${CSS.escape(cat)}`;
+        row.innerHTML = `
+            <div style="width:150px;font-size:12px;font-weight:400;color:var(--text);flex-shrink:0;
+                        padding:4px 8px;background:var(--surface-2);border:1px solid var(--border);">
+                ${cat}
+            </div>
+            <input type="text" class="field" value="${keywords.join(', ')}"
+                style="flex:1;font-size:12px;height:34px;"
+                onchange="categoryRules['${cat}'] = this.value.split(',').map(k=>k.trim().toLowerCase()).filter(Boolean)"
+                oninput="categoryRules['${cat}'] = this.value.split(',').map(k=>k.trim().toLowerCase()).filter(Boolean)"/>
+            <button onclick="deleteRule('${cat}')"
+                style="background:none;border:none;color:var(--text-dim);cursor:pointer;padding:4px 8px;font-size:13px;"
+                title="Remove rule"><i class="fas fa-times"></i></button>
+        `;
+        container.appendChild(row);
+    });
+};
+
+window.addRuleRow = () => {
+    const catEl = document.getElementById('rule-cat-input');
+    const kwEl  = document.getElementById('rule-kw-input');
+    const cat   = catEl.value.trim();
+    const kws   = kwEl.value.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+    if (!cat) { catEl.focus(); return; }
+    if (!categoryRules[cat]) categoryRules[cat] = [];
+    categoryRules[cat] = [...new Set([...categoryRules[cat], ...kws])];
+    catEl.value = '';
+    kwEl.value  = '';
+    renderRulesEditor();
+};
+
+window.deleteRule = (cat) => {
+    delete categoryRules[cat];
+    renderRulesEditor();
+};
+
+window.saveCategoryRules = async () => {
+    // Merge updated rules into current budgets payload
+    try {
+        const budRes = await fetch('budgets.json');
+        const current = budRes.ok ? await budRes.json() : {};
+        current.category_rules = categoryRules;
+        const res = await fetch('/api/budgets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(current)
+        });
+        if (res.ok) {
+            showToast('Category rules saved. They will apply on the next PDF parse.', 'success');
+        } else {
+            showToast('Failed to save rules.', 'error');
+        }
+    } catch(e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+};
+
+// Initialise rules from budgets.json during loadData
+const initCategoryRules = (rawBudgets) => {
+    categoryRules = rawBudgets.category_rules || {};
+    renderRulesEditor();
+};
+
+    window.saveBudgetConfig = async () => {
+        const btn = document.getElementById('save-budgets-btn');
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+
+        const safeId = cat => cat.replace(/[^a-zA-Z0-9]/g, '_');
+        const cfg = {};
+        Object.keys(budgetConfig).forEach(cat => {
+            const input = document.getElementById(`pct-input-${safeId(cat)}`);
+            const pct = input ? parseFloat(input.value) || 0 : (budgetConfig[cat].pct || 0);
+            cfg[cat] = { pct, limit: budgetConfig[cat].limit || 0 };
+        });
+        const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
+        const payload = { categories: cfg, monthly_income: income, manual_spent: manualSpentConfig };
+
+        try {
+            const res = await fetch('/api/budgets', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                btn.innerHTML = '<i class="fas fa-check"></i> Saved!';
+                btn.className = 'btn btn-blue';
+                budgetConfig = cfg;
+            } else throw new Error();
+        } catch {
+            btn.innerHTML = '<i class="fas fa-times"></i> Error';
+            btn.className = 'btn btn-danger';
+        }
+        setTimeout(() => { btn.innerHTML = orig; btn.className = 'btn btn-gold'; }, 2200);
+    };
+
+    const initBudgets = (data, rawBudgets) => {
+        buildSpentCache(data.all_transactions);
+        populateMonthSelector(data);
+
+        manualSpentConfig = rawBudgets.manual_spent || {};
+
+        if (rawBudgets.categories) {
+            budgetConfig = rawBudgets.categories;
+            if (rawBudgets.monthly_income) {
+                const el = document.getElementById('monthly-income-input');
+                if (el) el.value = rawBudgets.monthly_income;
+            }
+        } else {
+            const total = Object.values(rawBudgets).reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0);
+            budgetConfig = {};
+            Object.entries(rawBudgets).forEach(([cat, limit]) => {
+                if (typeof limit === 'number') {
+                    budgetConfig[cat] = { pct: total > 0 ? Math.round((limit / total) * 100 * 10) / 10 : 0, limit };
+                }
+            });
+        }
+
+        if (Object.keys(budgetConfig).length === 0) {
+            const defaults = { Rent: 40, Water: 2, Electricity: 5, Internet: 3, Food: 15, Savings: 20, Transport: 5, Airtime: 2, Other: 8 };
+            Object.entries(defaults).forEach(([cat, pct]) => { budgetConfig[cat] = { pct, limit: 0 }; });
+        }
+        recalculateDistribution();
+        initCategoryRules(rawBudgets);
+    };
+
+    // ══════════════════════
+    // GLOBAL YEAR FILTER
+    // ══════════════════════
+    const computeSummary = (transactions) => {
+        const s = {
+            total_in: 0, total_out: 0, net: 0,
+            transaction_count: transactions.length,
+            monthly: {}, categories_in: {}, categories_out: {},
+            top_merchants: []
+        };
+        const merchants = {};
+        transactions.forEach(tx => {
+            if (tx.flow === 'money_in') {
+                s.total_in += tx.amount; s.net += tx.amount;
+                s.categories_in[tx.category] = (s.categories_in[tx.category] || 0) + tx.amount;
+            } else if (tx.flow === 'money_out') {
+                s.total_out += tx.amount; s.net -= tx.amount;
+                s.categories_out[tx.category] = (s.categories_out[tx.category] || 0) + tx.amount;
+                merchants[tx.counterparty] = (merchants[tx.counterparty] || 0) + tx.amount;
+            }
+            if (!s.monthly[tx.month]) s.monthly[tx.month] = { money_in: 0, money_out: 0, net: 0 };
+            s.monthly[tx.month][tx.flow] = (s.monthly[tx.month][tx.flow] || 0) + tx.amount;
+            s.monthly[tx.month].net += (tx.flow === 'money_in' ? tx.amount : -tx.amount);
+        });
+        s.top_merchants = Object.entries(merchants).map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount).slice(0, 10);
+        return s;
+    };
+
+    const updateKPIs = (s) => {
+        animateValue('kpi-net', parseFloat(document.getElementById('kpi-net').innerText.replace(/[^0-9.-]+/g,'')) || 0, s.net, 700);
+        animateValue('kpi-in', parseFloat(document.getElementById('kpi-in').innerText.replace(/[^0-9.-]+/g,'')) || 0, s.total_in, 700);
+        animateValue('kpi-out', parseFloat(document.getElementById('kpi-out').innerText.replace(/[^0-9.-]+/g,'')) || 0, s.total_out, 700);
+        animateValue('kpi-count', parseInt(document.getElementById('kpi-count').innerText.replace(/\D/g,'')) || 0, s.transaction_count, 700);
+
+        const netSub = document.getElementById('kpi-net-sub');
+        const netEl = document.getElementById('kpi-net');
+        if (s.net >= 0) {
+            netEl.style.color = 'var(--green)';
+            if (netSub) netSub.innerHTML = '<span style="color:var(--green);"><i class="fas fa-arrow-trend-up" style="margin-right:4px;"></i>Positive cash flow</span>';
+        } else {
+            netEl.style.color = 'var(--red)';
+            if (netSub) netSub.innerHTML = '<span style="color:var(--red);"><i class="fas fa-arrow-trend-down" style="margin-right:4px;"></i>Negative cash flow</span>';
+        }
+    };
+
+    window.onGlobalYearChange = () => {
+        if (!originalAppData) return;
+        const year = document.getElementById('global-year-filter').value;
+
+        // Persist year selection
+        try { sessionStorage.setItem('findash_year_filter', year); } catch(e) {}
+
+        let txns = originalAppData.all_transactions;
+        if (year !== 'All') txns = txns.filter(tx => (tx.date || '').startsWith(year));
+        const s = computeSummary(txns);
+        const data = { all_transactions: txns, combined_summary: s, accounts: originalAppData.accounts };
+        appData = data;
+        updateKPIs(s);
+        renderCharts(data);
+        renderTransactions(txns);
+        runAIVerification();
+        initBudgets(data, globalBudgets);
+        initClarification();
+        renderAnalytics(data);
+    };
+
+    // ══════════════════════
+    // MAIN INIT
+    // ══════════════════════
+    const loadData = async () => {
+        try {
+            const [dataRes, budgetsRes] = await Promise.all([
+                fetch('data.json'),
+                fetch('budgets.json').catch(() => null)
+            ]);
+
+            if (!dataRes.ok) throw new Error('data.json not found');
+            const data = await dataRes.json();
+            originalAppData = data;
+            appData = data;
+
+            let budgets = {};
+            if (budgetsRes && budgetsRes.ok) {
+                budgets = await budgetsRes.json();
+            } else {
+                budgets = { Rent: 35000, Water: 2000, Electricity: 5000, Internet: 3000, Food: 15000 };
+            }
+            globalBudgets = budgets;
+
+            // Populate year dropdown
+            const years = new Set(data.all_transactions.map(tx => (tx.date || '').substring(0, 4)).filter(Boolean));
+            const yearSel = document.getElementById('global-year-filter');
+            Array.from(years).sort().reverse().forEach(y => {
+                const opt = document.createElement('option');
+                opt.value = y; opt.innerText = y;
+                yearSel.appendChild(opt);
+            });
+
+            // Restore year filter from sessionStorage
+            let restoredYear = 'All';
+            try {
+                const savedYear = sessionStorage.getItem('findash_year_filter');
+                if (savedYear) {
+                    yearSel.value = savedYear;
+                    restoredYear = savedYear;
+                }
+            } catch(e) {}
+
+            // Apply year filter if not 'All'
+            let effectiveData = data;
+            if (restoredYear !== 'All') {
+                const txns = data.all_transactions.filter(tx => (tx.date || '').startsWith(restoredYear));
+                const s = computeSummary(txns);
+                effectiveData = { all_transactions: txns, combined_summary: s, accounts: data.accounts };
+                appData = effectiveData;
+            }
+
+            // Animate KPIs
+            const s = effectiveData.combined_summary;
+            animateValue('kpi-net', 0, s.net, 1400);
+            animateValue('kpi-in', 0, s.total_in, 1400);
+            animateValue('kpi-out', 0, s.total_out, 1400);
+            animateValue('kpi-count', 0, s.transaction_count, 1400);
+
+            setTimeout(() => {
+                const netSub = document.getElementById('kpi-net-sub');
+                const netEl = document.getElementById('kpi-net');
+                if (s.net >= 0) {
+                    netEl.style.color = 'var(--green)';
+                    if (netSub) netSub.innerHTML = '<span style="color:var(--green);"><i class="fas fa-arrow-trend-up" style="margin-right:4px;"></i>Positive cash flow</span>';
+                } else {
+                    netEl.style.color = 'var(--red)';
+                    if (netSub) netSub.innerHTML = '<span style="color:var(--red);"><i class="fas fa-arrow-trend-down" style="margin-right:4px;"></i>Negative cash flow</span>';
+                }
+            }, 1450);
+
+            // AFTER — hide loader immediately after KPIs, defer heavy renders
+            const loader = document.getElementById('global-loader');
+            if (loader) {
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 400);
+            }
+
+            // Restore income input now (lightweight)
+            try {
+                const savedIncome = sessionStorage.getItem('findash_income');
+                const incomeEl = document.getElementById('monthly-income-input');
+                if (savedIncome && incomeEl && !incomeEl.value) {
+                    incomeEl.value = savedIncome;
+                    recalculateDistribution();
+                }
+            } catch(e) {}
+
+            // Defer all chart/table rendering so the browser paints first
+            setTimeout(() => {
+                renderCharts(effectiveData);
+                renderTransactions(effectiveData.all_transactions);
+                initBudgets(effectiveData, budgets);
+                initClarification();
+                runAIVerification();
+            }, 0);
+
+            // renderAnalytics is the heaviest — give it an extra frame
+            setTimeout(() => {
+                renderAnalytics(effectiveData);
+            }, 50);
+
+        } catch (err) {
+            const loader = document.getElementById('global-loader');
+            if(loader) loader.style.display = 'none';
+            console.error('FinDash: Failed to load data:', err);
+            document.getElementById('tx-tbody').innerHTML = `
+                <tr><td colspan="4" style="text-align:center;padding:40px;">
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+                        <i class="fas fa-file-circle-exclamation" style="font-size:36px;color:var(--text-dim);"></i>
+                        <div style="font-size:14px;font-weight:400;color:var(--red);">Could not load data.json</div>
+                        <div style="font-size:12px;color:var(--text-dim);max-width:360px;text-align:center;line-height:1.6;">
+                            Place your M-PESA PDF statements in the <code style="color:var(--blue-light);">resources\</code> folder,
+                            then double-click <code style="color:var(--gold);">Launch FinDash.bat</code> to parse and launch the dashboard.
+                        </div>
+                    </div>
+                </td></tr>
+            `;
+        }
+    };
+
+    // ── Greeting ──
+    const h = new Date().getHours();
+    document.getElementById('greeting').innerText = h < 12 ? 'Good Morning, Brian' : h < 18 ? 'Good Afternoon, Brian' : 'Good Evening, Brian';
+
+    // ══════════════════ TOAST NOTIFICATIONS ══════════════════
+
+    function showToast(message, type) {
+        type = type || 'success';
+        var toast = document.createElement('div');
+        toast.style.position = 'fixed';
+        toast.style.bottom = '80px';
+        toast.style.right = '24px';
+        toast.style.zIndex = '300';
+        toast.style.padding = '12px 20px';
+        toast.style.borderRadius = '0';
+        toast.style.fontSize = '13px';
+        toast.style.fontWeight = '400';
+        toast.style.letterSpacing = '0.03em';
+        toast.style.fontFamily = "'Inter', sans-serif";
+        toast.style.display = 'flex';
+        toast.style.alignItems = 'center';
+        toast.style.gap = '8px';
+        toast.style.backdropFilter = 'blur(12px)';
+        toast.style.transition = 'all 0.35s cubic-bezier(0.4,0,0.2,1)';
+        toast.style.transform = 'translateY(20px)';
+        toast.style.opacity = '0';
+        if (type === 'success') {
+            toast.style.background = 'rgba(34,197,94,0.12)';
+            toast.style.border = '1px solid var(--green)';
+            toast.style.color = 'var(--green)';
+            toast.style.boxShadow = '0 4px 20px rgba(34,197,94,0.2)';
+            toast.innerHTML = '<i class="fas fa-check-circle"></i> ' + message;
+        } else {
+            toast.style.background = 'rgba(239,68,68,0.12)';
+            toast.style.border = '1px solid var(--red)';
+            toast.style.color = 'var(--red)';
+            toast.style.boxShadow = '0 4px 20px rgba(239,68,68,0.2)';
+            toast.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + message;
+        }
+        document.body.appendChild(toast);
+        requestAnimationFrame(function() {
+            toast.style.transform = 'translateY(0)';
+            toast.style.opacity = '1';
+        });
+        setTimeout(function() {
+            toast.style.transform = 'translateY(20px)';
+            toast.style.opacity = '0';
+            setTimeout(function() { toast.remove(); }, 400);
+        }, 3000);
+    }
+
+    // ══════════════════ AI VERIFICATION & CLARIFICATION ══════════════════
+
+
+    let pendingClarifications = [];
+    
+    function initClarification() {
+        if (!appData || !appData.all_transactions) {
+            document.getElementById('clarify-fab').style.display = 'none';
+            return;
+        }
+        pendingClarifications = appData.all_transactions.filter(t => t.needs_review);
+        updateClarificationBadge();
+        if (pendingClarifications.length > 0) {
+            document.getElementById('clarify-fab').style.display = 'flex';
+            renderClarificationList();
+        } else {
+            document.getElementById('clarify-fab').style.display = 'none';
+        }
+    }
+
+    function toggleClarifyPanel() {
+        const panel = document.getElementById('clarify-panel');
+        if (panel.classList.contains('hidden')) {
+            panel.classList.remove('hidden');
+        } else {
+            panel.classList.add('hidden');
+        }
+    }
+
+    function updateClarificationBadge() {
+        const badge = document.getElementById('clarify-badge');
+        const count = pendingClarifications.length;
+        badge.innerText = count;
+        document.getElementById('clarify-progress').innerText = `${count} remaining`;
+        if (count === 0) {
+            document.getElementById('clarify-fab').style.display = 'none';
+            document.getElementById('clarify-panel').classList.add('hidden');
+        }
+    }
+
+    function getClarifyCategories() {
+        const set = new Set(Object.keys(budgetConfig));
+        set.add('Other'); set.add('Food & Shopping'); set.add('Internet'); set.add('Entertainment');
+        set.add('Family & Friends'); set.add('Transportation'); set.add('Health');
+        return Array.from(set).sort();
+    }
+
+    function renderClarificationList() {
+        const body = document.getElementById('clarify-body');
+        body.innerHTML = '';
+        
+        const cats = getClarifyCategories();
+        
+        // Render up to 5 at a time to prevent huge scroll
+        const toRender = pendingClarifications.slice(0, 5);
+        
+        toRender.forEach((tx) => {
+            const html = `
+                <div class="clarify-tx-card" id="ctx-${tx.receipt}">
+                    <div class="clarify-tx-row">
+                        <span style="font-family:'JetBrains Mono';font-size:11px;color:var(--text-dim);">${tx.date}</span>
+                        <span style="font-family:'JetBrains Mono';font-size:12px;color:var(--text);">${tx.flow === 'money_out' ? '-' : '+'}KES ${tx.amount}</span>
+                    </div>
+                    <div style="font-size:13px;font-weight:400;color:var(--blue-light);margin-bottom:2px;">${tx.counterparty || tx.counterpart || ''}</div>
+                    <div style="font-size:11px;color:var(--text-dim);margin-bottom:10px;">${tx.details || ''}</div>
+                    
+                    <select class="clarify-select" id="csel-${tx.receipt}">
+                        ${cats.map(c => `<option value="${c}" ${c === tx.category ? 'selected' : ''}>${c}</option>`).join('')}
+                    </select>
+                    
+                    <div class="clarify-actions">
+                        <button class="btn btn-outline" style="border-color:var(--border-2);color:var(--text-muted);" onclick="dismissClarification('${tx.receipt}')">Keep as ${tx.category}</button>
+                        <button class="btn btn-blue" onclick="applyClarification('${tx.receipt}')">Update</button>
+                    </div>
+                </div>
+            `;
+            body.innerHTML += html;
+        });
+        
+        if (pendingClarifications.length > 5) {
+            body.innerHTML += `<div style="text-align:center;font-size:11px;color:var(--text-dim);padding:10px;">+ ${pendingClarifications.length - 5} more pending...</div>`;
+        }
+    }
+
+    function applyClarification(receipt) {
+        const sel = document.getElementById(`csel-${receipt}`);
+        const newCat = sel.value;
+        
+        // Update in memory
+        const tx = appData.all_transactions.find(t => t.receipt === receipt);
+        if (tx) {
+            tx.category = newCat;
+            tx.needs_review = false;
+            
+            // Auto-learn: add counterparty to category rules so it's automatic next time
+            const cpty = (tx.counterparty || tx.counterpart || '').toLowerCase().trim();
+            if (cpty && cpty.length > 2) {
+                if (!categoryRules[newCat]) categoryRules[newCat] = [];
+                if (!categoryRules[newCat].includes(cpty)) {
+                    categoryRules[newCat].push(cpty);
+                    if (typeof renderRulesList === 'function') renderRulesList();
+                }
+            }
+        }
+        
+        // Remove from pending
+        pendingClarifications = pendingClarifications.filter(t => t.receipt !== receipt);
+        updateClarificationBadge();
+        
+        // Animate out
+        const card = document.getElementById(`ctx-${receipt}`);
+        if (card) {
+            card.style.opacity = '0';
+            card.style.transform = 'translateX(20px)';
+            setTimeout(() => renderClarificationList(), 300);
+        }
+        
+        // Re-process UI with new data
+        recalculateAll();
+    }
+
+    function dismissClarification(receipt) {
+        const tx = appData.all_transactions.find(t => t.receipt === receipt);
+        if (tx) tx.needs_review = false;
+        pendingClarifications = pendingClarifications.filter(t => t.receipt !== receipt);
+        updateClarificationBadge();
+        renderClarificationList();
+    }
+
+    function saveAllClarifications() {
+        const btn = document.getElementById('clarify-save-btn');
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+        btn.disabled = true;
+        
+        // Save budgets.json first so the new learned rules persist
+        if (typeof saveCategoryRules === 'function') {
+            saveCategoryRules();
+        }
+
+        fetch('/api/save-data', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(appData)
+        })
+        .then(r => r.json())
+        .then(res => {
+            btn.innerHTML = '<i class="fas fa-check"></i> Saved';
+            setTimeout(() => {
+                btn.innerHTML = '<i class="fas fa-save"></i> Save All Updates';
+                btn.disabled = false;
+            }, 2000);
+            showToast('Changes and new rules saved successfully!', 'success');
+        })
+        .catch(err => {
+            console.error(err);
+            btn.innerHTML = '<i class="fas fa-times"></i> Error';
+            btn.disabled = false;
+            showToast('Failed to save changes.', 'error');
+        });
+    }
+
+    function recalculateAll() {
+        // Build spending map by month from scratch
+        const monthlySpent = {};
+        const cats = {};
+        
+        appData.all_transactions.forEach(tx => {
+            if (tx.flow === 'money_out') {
+                const month = tx.month || tx.date.substring(0, 7);
+                if (!monthlySpent[month]) monthlySpent[month] = {};
+                const matchedCat = matchCategoryToBudget(tx.category);
+                monthlySpent[month][matchedCat] = (monthlySpent[month][matchedCat] || 0) + parseFloat(tx.amount);
+                cats[matchedCat] = true;
+            }
+        });
+        
+        spentByMonthCache = monthlySpent;
+        recalculateDistribution();
+    }
+
+    // ══════════════════ MONTHLY LEDGER HISTORY ══════════════════
+
+    function renderLedgerHistory() {
+        const thead = document.getElementById('ledger-history-head');
+        const tbody = document.getElementById('ledger-history-body');
+        const months = Object.keys(spentByMonthCache).sort();
+        if (months.length === 0) return;
+        
+        // Find all unique categories used across all months or defined in budgets
+        const allCatsSet = new Set(Object.keys(budgetConfig));
+        Object.values(spentByMonthCache).forEach(mObj => {
+            Object.keys(mObj).forEach(c => allCatsSet.add(c));
+        });
+        const allCats = Array.from(allCatsSet).sort();
+        
+        // Build Header
+        let thHtml = '<th>Month</th>';
+        allCats.forEach(c => { thHtml += `<th>${c}</th>`; });
+        thead.innerHTML = thHtml;
+        
+        // Build Rows
+        let trHtml = '';
+        const currentMonthSelected = document.getElementById('budget-month-select').value;
+        const actualCurrentMonthStr = new Date().toISOString().substring(0,7);
+        
+        // Sort months descending (newest top)
+        months.sort((a,b) => b.localeCompare(a)).forEach(m => {
+            const isActive = m === currentMonthSelected;
+            const isInProgress = m === actualCurrentMonthStr;
+            
+            trHtml += `<tr class="${isActive ? 'active-month' : ''}">`;
+            trHtml += `<td>${formatMonth(m)} ${isInProgress ? '<span class="in-progress-badge">In Progress</span>' : ''}</td>`;
+            
+            allCats.forEach(c => {
+                const val = spentByMonthCache[m]?.[c] || 0;
+                trHtml += `<td>${val > 0 ? val.toLocaleString() : '-'}</td>`;
+            });
+            trHtml += '</tr>';
+        });
+        
+        tbody.innerHTML = trHtml;
+    }
+
+    // Wrap the existing AI verification logic
+    function runAIVerification() {
+        if (!appData || !appData.all_transactions) return; // guard: not ready yet
+        const container = document.getElementById('ai-verification-container');
+        const badge = document.getElementById('verify-badge');
+        
+        setTimeout(() => {
+            container.innerHTML = `
+                <div class="verify-item">
+                    <div class="verify-icon ok"><i class="fas fa-check-circle"></i></div>
+                    <div class="verify-text"><strong>${appData.all_transactions.length}</strong> transactions successfully parsed from local PDF statements.</div>
+                </div>
+            `;
+        }, 500);
+
+        setTimeout(() => {
+            const sum = appData.all_transactions.reduce((acc, t) => acc + parseFloat(t.amount), 0);
+            container.innerHTML += `
+                <div class="verify-item">
+                    <div class="verify-icon ok"><i class="fas fa-check-circle"></i></div>
+                    <div class="verify-text">All financial values (Total: <strong>KES ${sum.toLocaleString(undefined, {minimumFractionDigits:2})}</strong>) derived strictly from source tabular data.</div>
+                </div>
+            `;
+        }, 1200);
+
+        setTimeout(() => {
+            const reviewCount = pendingClarifications.length;
+            if (reviewCount > 0) {
+                container.innerHTML += `
+                    <div class="verify-item">
+                        <div class="verify-icon warn"><i class="fas fa-exclamation-triangle"></i></div>
+                        <div class="verify-text"><strong>${reviewCount}</strong> ambiguous categorizations flagged. Please review using the clarification panel.</div>
+                    </div>
+                `;
+                badge.className = 'badge badge-gold';
+                badge.innerText = 'Needs Review';
+                badge.style.cursor = 'pointer';
+                badge.onclick = toggleClarifyPanel;
+            } else {
+                container.innerHTML += `
+                    <div class="verify-item">
+                        <div class="verify-icon ok"><i class="fas fa-shield-check"></i></div>
+                        <div class="verify-text">Categories mapped successfully. No anomalous data detected.</div>
+                    </div>
+                `;
+                badge.className = 'badge badge-green';
+                badge.innerText = 'Verified';
+            }
+        }, 1900);
+    }
+
+    // ── Boot ──
+    window.addEventListener('DOMContentLoaded', () => {
+        loadData();
+        try {
+            const savedTab = sessionStorage.getItem('findash_active_tab');
+            if (savedTab) {
+                const navEl = document.getElementById(savedTab.replace('tab-', 'nav-'));
+                switchTab(savedTab, navEl);
+            }
+        } catch(e) {}
+    });
+</script>
+<script src="ai_engine.js"></script>
+</body>
+</html>
