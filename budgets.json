@@ -94,7 +94,8 @@
       "airtime",
       "safaricom",
       "top-up",
-      "airtel"
+      "airtel",
+      "customer bundle purchase"
     ],
     "Transfer and Payment Charges": [
       "transfer of funds charge",
@@ -102,8 +103,13 @@
       "pay merchant charge",
       "withdrawal charge",
       "charge",
-      "transfer charge",
-      "namaloba wanyonyi"
+      "transfer charge"
+    ],
+    "Other": [
+      "makena doris",
+      "namaloba",
+      "kathomi",
+      "harrison"
     ]
   }
 }
