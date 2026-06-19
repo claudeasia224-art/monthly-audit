@@ -443,6 +443,9 @@
             transition: all 0.3s ease;
             font-family: 'Inter', sans-serif;
             backdrop-filter: blur(4px);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
         }
         .acct-btn:hover { color: var(--text); border-color: var(--ash); box-shadow: 0 0 10px rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); }
         .acct-btn.active { background: rgba(26,127,212,0.15); color: var(--blue-light); border-color: var(--blue); box-shadow: 0 0 15px var(--blue-glow); text-shadow: 0 0 5px var(--blue-light); }
@@ -783,6 +786,7 @@
             opacity: 1;
             pointer-events: auto;
             position: relative;
+            flex-shrink: 0;
         }
         .anomaly-bell:hover {
             border-color: var(--border-2);
@@ -2958,6 +2962,9 @@ const initCategoryRules = (rawBudgets) => {
                 }
             } catch(e) {}
 
+            // Always set originalAppData to full dataset first
+            originalAppData = data;
+
             // Apply year filter if not 'All'
             let effectiveData = data;
             if (restoredYear !== 'All') {
@@ -3228,9 +3235,31 @@ const initCategoryRules = (rawBudgets) => {
             saveCategoryRules();
         }
 
-        // Always save the full original dataset, not the filtered view
-        // Merge any category/clarification updates from current view into full dataset
-        const dataToSave = originalAppData || appData;
+        // Merge changes from current view into full original dataset
+        // This ensures category changes and clarifications are preserved
+        let dataToSave = originalAppData || appData;
+        
+        // If we have originalAppData and the current appData has modifications,
+        // merge those changes into the original dataset
+        if (originalAppData && appData && appData !== originalAppData) {
+            // Create a map of modified transactions from current view
+            const modifiedMap = new Map();
+            (appData.all_transactions || []).forEach(tx => {
+                modifiedMap.set(tx.receipt, tx);
+            });
+            
+            // Update original dataset with changes from current view
+            (originalAppData.all_transactions || []).forEach(tx => {
+                if (modifiedMap.has(tx.receipt)) {
+                    const modified = modifiedMap.get(tx.receipt);
+                    // Copy over the modified fields
+                    tx.category = modified.category;
+                    tx.needs_review = modified.needs_review;
+                }
+            });
+            
+            dataToSave = originalAppData;
+        }
         
         fetch('/api/save-data', {
             method: 'POST',
