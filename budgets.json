@@ -37,7 +37,7 @@
       "limit": 0
     },
     "Transfer and Payment Charges": {
-      "pct": 2.0,
+      "pct": 2,
       "limit": 0
     }
   },
@@ -75,7 +75,8 @@
       "carrefour",
       "quickmart",
       "chandarana",
-      "cleanshelf"
+      "cleanshelf",
+      "sayyen"
     ],
     "Fuel": [
       "total energies",
@@ -90,13 +91,19 @@
       "pesa pap"
     ],
     "Airtime": [
-      "airtime"
+      "airtime",
+      "safaricom",
+      "top-up",
+      "airtel"
     ],
     "Transfer and Payment Charges": [
       "transfer of funds charge",
       "pay bill charge",
       "pay merchant charge",
-      "withdrawal charge"
+      "withdrawal charge",
+      "charge",
+      "transfer charge",
+      "namaloba wanyonyi"
     ]
   }
 }
