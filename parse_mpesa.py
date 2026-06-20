@@ -10,6 +10,7 @@ import sys
 from datetime import datetime
 import shutil
 import tempfile
+import hashlib
 
 def load_env():
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
@@ -38,6 +39,16 @@ def parse_amount(val):
         return float(val)
     except:
         return 0.0
+
+def make_transaction_id(receipt: str, date: str, amount: float, flow: str, index: int) -> str:
+    """
+    Generate a stable, unique ID for a transaction. `receipt` alone is NOT
+    unique — M-Pesa assigns one receipt per SMS, and a single SMS can cover
+    two line items (a transfer + its fee). Combine with date/amount/flow/seq
+    to disambiguate.
+    """
+    basis = f"{receipt}|{date}|{amount}|{flow}|{index}"
+    return hashlib.sha1(basis.encode('utf-8')).hexdigest()[:16]
 
 # ── User-configurable category rules (loaded once at startup) ──────────
 _USER_RULES: dict[str, list[str]] = {}
@@ -244,6 +255,7 @@ def parse_pdf(pdf_path):
                             month_str = comp_time[:7]
                         
                         transactions.append({
+                            'id':           make_transaction_id(receipt, date_str, round(amount, 2), flow, len(transactions)),
                             'receipt':      receipt,
                             'date':         date_str,
                             'month':        month_str,
@@ -319,6 +331,67 @@ def build_summary(transactions):
         'top_merchants':   [{'name': k, 'amount': v} for k, v in top_merchants],
         'top_income_sources': [{'name': k, 'amount': v} for k, v in top_income],
     }
+
+def reclassify_existing(data_json_path: str = 'data.json') -> dict:
+    """
+    Re-run categorize_transaction() against every transaction already in data.json,
+    using the current category_rules from budgets.json. Does NOT re-read any PDFs.
+    Only updates transactions that are not user-locked (see 'category_locked' below).
+
+    Returns a summary dict: {'updated': int, 'unchanged': int, 'total': int}.
+    """
+    load_user_rules()
+
+    if not os.path.exists(data_json_path):
+        return {'updated': 0, 'unchanged': 0, 'total': 0}
+
+    with open(data_json_path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+
+    all_tx = data.get('all_transactions', [])
+    updated = 0
+
+    for t in all_tx:
+        # Respect transactions the user has explicitly hand-classified or added manually —
+        # never silently override a human decision with a rule-based guess.
+        if t.get('category_locked') or t.get('source') == 'manual':
+            continue
+        new_cat = categorize_transaction(t.get('details', ''))
+        if new_cat != t.get('category'):
+            t['category'] = new_cat
+            t['needs_review'] = new_cat in (
+                'Other', 'Pay Bill', 'Food and Shopping', 'Customer Transfer', 'Transfer and Payment Charges'
+            )
+            updated += 1
+
+    # Mirror the same reclassification into the per-account transaction lists
+    # so accounts[].summary and combined_summary stay consistent.
+    for acct in data.get('accounts', {}).values():
+        for t in acct.get('transactions', []):
+            if t.get('category_locked') or t.get('source') == 'manual':
+                continue
+            t['category'] = categorize_transaction(t.get('details', ''))
+        acct['summary'] = build_summary(acct.get('transactions', []))
+
+    data['combined_summary'] = build_summary(all_tx)
+    data['generated_at'] = datetime.now().isoformat()
+
+    # Atomic write — same pattern used elsewhere in this file
+    dir_of_data = os.path.dirname(os.path.abspath(data_json_path))
+    fd, tmp_path = tempfile.mkstemp(dir=dir_of_data, prefix='data_tmp_', suffix='.json')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        try:
+            os.replace(tmp_path, data_json_path)
+        except PermissionError:
+            shutil.move(tmp_path, data_json_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+
+    return {'updated': updated, 'unchanged': len(all_tx) - updated, 'total': len(all_tx)}
 
 def parse_with_llm(pdf_path):
     if not REQUESTS_AVAILABLE:
@@ -415,6 +488,7 @@ TEXT:
             needs_review = cat in ('Other', 'Pay Bill', 'Food & Shopping', 'Customer Transfer', 'Transfer Charge')
             
             txns.append({
+                "id": make_transaction_id(rec, date_str, round(amt, 2), flow, len(txns)),
                 "receipt": rec,
                 "date": date_str,
                 "month": month_str,
@@ -598,4 +672,8 @@ def main():
     print(f"       Net:             KES {combined_summary['net']:,.2f}")
 
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == '--reclassify':
+        result = reclassify_existing()
+        print(f"[RECLASSIFY] {result['updated']} updated, {result['unchanged']} unchanged, {result['total']} total")
+    else:
+        main()

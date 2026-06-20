@@ -1129,6 +1129,23 @@
                 </div>
                 <div>
                     <p style="font-size:11px;color:var(--text-dim);padding:8px 14px;" id="tx-count-display">No transactions loaded</p>
+                    
+                    <!-- Manual Entry Form -->
+                    <div style="display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap;">
+                        <span style="font-size:11px;color:var(--text-dim);white-space:nowrap;">+ Cash transaction (not on statement):</span>
+                        <input type="date" id="manual-tx-date" class="field" style="width:130px;font-size:12px;height:30px;">
+                        <input type="text" id="manual-tx-desc" class="field" placeholder="Description / payee" style="flex:1;min-width:140px;font-size:12px;height:30px;">
+                        <select id="manual-tx-flow" class="field" style="width:110px;font-size:12px;height:30px;">
+                            <option value="money_out">Money Out</option>
+                            <option value="money_in">Money In</option>
+                        </select>
+                        <select id="manual-tx-cat" class="field" style="width:140px;font-size:12px;height:30px;"></select>
+                        <input type="number" id="manual-tx-amount" class="field" placeholder="Amount" style="width:110px;font-size:12px;height:30px;">
+                        <button class="btn btn-gold" style="font-size:12px;height:30px;" onclick="addManualTransaction()">
+                            <i class="fas fa-plus"></i> Add
+                        </button>
+                    </div>
+                    
                     <div style="overflow-x:auto;">
                         <table class="data-table">
                             <thead><tr>
@@ -1451,7 +1468,7 @@
             <div id="file-list" style="margin-top:20px;display:none;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
                     <h3 style="font-size:14px;font-weight:400;">Selected Files</h3>
-                    <p style="font-size:12px;color:var(--text-dim);">Place these files in the <code style="color:var(--blue-light);">resources\</code> folder and re-run the launcher.</p>
+                    <p style="font-size:12px;color:var(--text-dim);">Files are uploaded, parsed, and classified automatically.</p>
                 </div>
                 <div id="file-items" style="display:flex;flex-direction:column;gap:8px;"></div>
             </div>
@@ -2083,7 +2100,15 @@
                     <div style="font-size:13px;font-weight:300;">${tx.counterparty||''}</div>
                     <div style="font-size:11px;color:var(--text-dim);">${(tx.details||'').substring(0,60)}</div>
                 </td>
-                <td><span class="badge badge-ash">${tx.category||''}</span></td>
+                <td>
+                    <select class="field tx-cat-select" data-id="${tx.id}"
+                        style="font-size:11px;height:26px;padding:2px 6px;background:var(--surface-2);"
+                        onchange="editTransactionCategory(this)">
+                        ${getClarifyCategories().map(c =>
+                            `<option value="${c}" ${c === tx.category ? 'selected' : ''}>${c}</option>`
+                        ).join('')}
+                    </select>
+                </td>
                 <td style="font-size:12px;color:var(--text-dim);">${tx.status||''}</td>
                 <td class="r" style="font-weight:300;color:${isOut ? 'var(--red)' : 'var(--green)'};">${isOut ? '-' : '+'}${formatMoney(tx.amount)}</td>
                 <td class="r" style="color:var(--text-muted);">${formatMoney(tx.balance)}</td>
@@ -2172,13 +2197,59 @@
         e.preventDefault();
         document.getElementById('drop-zone').classList.remove('dragover');
         const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.pdf'));
-        if (files.length) showFileList(files);
+        if (files.length) uploadFiles(files);
     };
 
     const handleFileSelect = (e) => {
-        const files = Array.from(e.target.files);
-        if (files.length) showFileList(files);
+        const files = Array.from(e.target.files).filter(f => f.name.endsWith('.pdf'));
+        if (files.length) uploadFiles(files);
     };
+
+    async function uploadFiles(files) {
+        showFileList(files);  // keep existing visual list
+
+        const dropZone = document.getElementById('drop-zone');
+        const itemsDiv  = document.getElementById('file-items');
+
+        for (const file of files) {
+            // Find (or create) the status line for this file
+            const statusId = `upload-status-${file.name.replace(/[^a-zA-Z0-9]/g, '_')}`;
+            let statusEl = document.getElementById(statusId);
+            if (!statusEl) {
+                statusEl = document.createElement('div');
+                statusEl.id = statusId;
+                statusEl.style.cssText = 'font-size:11px;color:var(--text-dim);padding:4px 14px;';
+                itemsDiv.appendChild(statusEl);
+            }
+            statusEl.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Uploading ${file.name}…`;
+
+            try {
+                const buffer = await file.arrayBuffer();
+                const res = await fetch(`/api/upload?filename=${encodeURIComponent(file.name)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/pdf' },
+                    body: buffer
+                });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.error || `Upload failed (HTTP ${res.status})`);
+                }
+
+                statusEl.innerHTML = `<i class="fas fa-check-circle" style="color:var(--green);"></i> ${file.name} parsed and classified.`;
+                showToast(`${file.name} uploaded and parsed successfully!`, 'success');
+            } catch (err) {
+                statusEl.innerHTML = `<i class="fas fa-exclamation-circle" style="color:var(--red);"></i> ${file.name}: ${err.message}`;
+                showToast(`Failed to upload ${file.name}: ${err.message}`, 'error');
+            }
+        }
+
+        // After all files attempted, reload data.json + analytics.json so the
+        // dashboard reflects the newly parsed/classified transactions immediately,
+        // without requiring a manual page refresh.
+        await loadData();
+        showToast('Dashboard refreshed with new transactions.', 'success');
+    }
 
     const showFileList = (files) => {
         const listDiv = document.getElementById('file-list');
@@ -2258,13 +2329,92 @@
     // ══════════════════════
     const normalizeCategory = (cat) => (cat || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
 
+    // Known synonyms that should always collapse onto one budget category,
+    // keyed by normalized variant -> normalized canonical name.
+    const CATEGORY_ALIASES = {
+        'foodandshopping': 'foodandshopping',
+        'transfercharge':  'transferandpaymentcharges',
+    };
+
     const matchCategoryToBudget = (rawCat) => {
-        const normRaw = normalizeCategory(rawCat);
+        let normRaw = normalizeCategory(rawCat);
+        normRaw = CATEGORY_ALIASES[normRaw] || normRaw;
         for (const bCat of Object.keys(budgetConfig)) {
             if (normalizeCategory(bCat) === normRaw) return bCat;
         }
         return rawCat;
     };
+
+    // Debounce helper so rapid edits don't fire a save request per keystroke/click
+    let _saveDebounceTimer = null;
+    function scheduleSave(delayMs = 200) {
+        clearTimeout(_saveDebounceTimer);
+        _saveDebounceTimer = setTimeout(persistAppData, delayMs);
+    }
+
+    async function persistAppData() {
+        if (!originalAppData) return;
+
+        // Always rebuild combined_summary right before saving so categories,
+        // totals, and per-category breakdowns are consistent with the latest edits.
+        originalAppData.combined_summary = computeSummary(originalAppData.all_transactions);
+
+        try {
+            // Save data.json first
+            const dataRes = await fetch('/api/save-data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(originalAppData)
+            });
+            if (!dataRes.ok) throw new Error(`Data save failed: HTTP ${dataRes.status}`);
+
+            // Save budgets.json with updated category_rules
+            const budRes = await fetch('budgets.json');
+            const current = budRes.ok ? await budRes.json() : {};
+            current.category_rules = categoryRules;
+            const budgetRes = await fetch('/api/budgets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(current)
+            });
+            if (!budgetRes.ok) throw new Error(`Budget save failed: HTTP ${budgetRes.status}`);
+
+            // Rebuild analytics
+            await fetch('/api/rebuild-analytics', { method: 'POST' }).catch(() => null);
+
+            showToast('All changes saved.', 'success');
+        } catch (err) {
+            console.error('[persistAppData] failed:', err);
+            showToast('Failed to save changes — your edits may be lost on refresh.', 'error');
+        }
+    }
+
+    // Fix 1: Make sure a debounced save is never silently lost on refresh/close/tab-switch.
+    window.addEventListener('beforeunload', () => {
+        if (_saveDebounceTimer) {
+            clearTimeout(_saveDebounceTimer);
+            // Fire-and-forget synchronous-ish send; fetch keepalive lets the request
+            // continue even as the page is being torn down.
+            if (originalAppData) {
+                originalAppData.combined_summary = computeSummary(originalAppData.all_transactions);
+                fetch('/api/save-data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(originalAppData),
+                    keepalive: true
+                });
+            }
+        }
+    });
+
+    // Tab/app switching on mobile fires visibilitychange before beforeunload (or instead of it
+    // on some browsers) — flush there too so backgrounding the app doesn't lose pending edits.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && _saveDebounceTimer) {
+            clearTimeout(_saveDebounceTimer);
+            persistAppData();
+        }
+    });
 
     const buildSpentCache = (transactions) => {
         spentByMonthCache = {};
@@ -2272,8 +2422,33 @@
             if (tx.flow !== 'money_out') return;
             const matchedCat = matchCategoryToBudget(tx.category);
             if (!spentByMonthCache[tx.month]) spentByMonthCache[tx.month] = {};
-            spentByMonthCache[tx.month][matchedCat] = (spentByMonthCache[tx.month][matchedCat] || 0) + tx.amount;
+            const amount = parseFloat(tx.amount);
+            if (!isNaN(amount)) {
+                spentByMonthCache[tx.month][matchedCat] = (spentByMonthCache[tx.month][matchedCat] || 0) + amount;
+            }
         });
+    };
+
+    // Expose budget row computation for ai_engine.js
+    window.getCategorySpent = (cat, month) => {
+        const monthData = spentByMonthCache[month] || {};
+        // Include manual_spent top-ups if any remain
+        const aiSpent = monthData[cat] || 0;
+        const manualSpent = (manualSpentConfig[month] && manualSpentConfig[month][cat]) || 0;
+        // Once Issue 1 is fixed, manualSpent line becomes unnecessary
+        return aiSpent + manualSpent;
+    };
+
+    window.computeDistributionMetrics = (income, month) => {
+        const rows = Object.entries(budgetConfig).map(([cat, cfg]) => {
+            const pct = parseFloat(cfg.pct) || 0;
+            const allocated = income * (pct / 100);
+            const spent = window.getCategorySpent(cat, month);
+            return { cat, pct, allocated, spent, variance: allocated - spent };
+        });
+        const totalAllocated = rows.reduce((s, r) => s + r.allocated, 0);
+        const totalSpent = rows.reduce((s, r) => s + r.spent, 0);
+        return { rows, totalAllocated, totalSpent };
     };
 
     const populateMonthSelector = (data) => {
@@ -2330,9 +2505,16 @@
         Object.entries(budgetConfig).forEach(([cat, cfg]) => {
             const pct = parseFloat(cfg.pct) || 0;
             const allocated = income * (pct / 100);
-            const aiSpent = spentThisMonth[cat] || 0;
-            const hasManualOverride = manualSpentConfig[selectedMonth] && manualSpentConfig[selectedMonth][cat] !== undefined;
-            const spent = hasManualOverride ? manualSpentConfig[selectedMonth][cat] : aiSpent;
+            // Priority 3 fix: Calculate M-PESA vs Cash breakdown
+            const spent = spentThisMonth[cat] || 0;
+            const source = (originalAppData && originalAppData.all_transactions) || appData.all_transactions;
+            const cashSpent = source.filter(t =>
+                t.flow === 'money_out' &&
+                t.month === selectedMonth &&
+                t.category === cat &&
+                t.source === 'manual_cash'
+            ).reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+            const mpesaSpent = spent - cashSpent;
             const remaining = allocated - spent;
             const isDeficit = remaining < 0;
             totalSpent += spent;
@@ -2367,10 +2549,25 @@
                     </div>
                     <div style="background:var(--surface-3);border-radius:0;padding:8px;">
                         <div style="font-size:10px;color:var(--text-dim);margin-bottom:2px;">Actual Spent</div>
-                        <input type="number" value="${hasManualOverride ? spent : ''}" placeholder="${aiSpent}" 
-                            style="width:100%;background:none;border:none;border-bottom:1px solid var(--border);border-radius:0;padding:2px 0;color:${hasManualOverride ? 'var(--blue-light)' : 'var(--text)'};font-size:12px;font-weight:400;font-family:'JetBrains Mono',monospace;outline:none;"
-                            oninput="onManualSpentChange('${selectedMonth}', '${cat}', this.value)"/>
+                        <div style="font-size:12px;font-weight:400;color:var(--text);font-family:'JetBrains Mono';">${formatMoney(spent)}</div>
                     </div>
+                </div>
+                <div style="background:var(--surface-2);border-radius:0;padding:6px 8px;margin-bottom:10px;font-size:11px;color:var(--text-dim);">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
+                        <span>├ M-PESA:</span>
+                        <span style="font-family:'JetBrains Mono';">${formatMoney(mpesaSpent)}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;">
+                        <span>└ Cash:</span>
+                        <span style="font-family:'JetBrains Mono';">+ ${formatMoney(cashSpent)}</span>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+                    <button onclick="addCashExpense('${cat}')" style="background:var(--blue);color:#fff;border:none;border-radius:0;padding:6px 12px;font-size:11px;cursor:pointer;font-weight:400;">
+                        <i class="fas fa-plus" style="margin-right:4px;"></i>Add cash expense
+                    </button>
+                    <input type="number" id="cash-input-${safeId(cat)}" placeholder="Amount" min="0" step="0.01"
+                        style="flex:1;background:var(--surface-3);border:1px solid var(--border);border-radius:0;padding:6px 8px;color:var(--text);font-size:12px;font-family:'JetBrains Mono',monospace;outline:none;"/>
                 </div>
                 <div class="progress-track" style="margin-bottom:8px;">
                     <div class="progress-fill" style="width:${barPct}%;background:${barColor};"></div>
@@ -2420,19 +2617,101 @@
         // Persist selection
         try { sessionStorage.setItem('findash_budget_month', selectedMonth); } catch(e) {}
 
-        // Dynamically reload: rebuild spent cache from current data and re-render
-        if (appData && appData.all_transactions) {
-            buildSpentCache(appData.all_transactions);
+        // Dynamically reload: rebuild spent cache from the FULL dataset (not the
+        // possibly year-filtered appData) and re-render — same reasoning as recalculateAll().
+        const source = (originalAppData && originalAppData.all_transactions) || (appData && appData.all_transactions);
+        if (source) {
+            buildSpentCache(source);
         }
         recalculateDistribution();
     };
 
+    window.addCashExpense = (cat) => {
+        const safeId = cat.replace(/[^a-zA-Z0-9]/g, '_');
+        const input = document.getElementById(`cash-input-${safeId}`);
+        const amount = parseFloat(input.value) || 0;
+        if (amount <= 0) {
+            showToast('Please enter a valid amount', 'error');
+            return;
+        }
+
+        const selectedMonth = document.getElementById('budget-month-select')?.value || '';
+        if (!selectedMonth) {
+            showToast('Please select a month first', 'error');
+            return;
+        }
+
+        // Create a cash transaction
+        const date = new Date().toISOString().split('T')[0]; // Today's date
+        const tx = {
+            id: `cash-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            receipt: `CASH-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            date: date,
+            month: selectedMonth,
+            details: `Manual cash entry — ${cat}`,
+            counterparty: 'Cash expense',
+            status: 'Completed',
+            flow: 'money_out',
+            category: cat,
+            amount: Math.round(amount * 100) / 100,
+            balance: 0,
+            needs_review: false,
+            source: 'manual_cash',
+            category_locked: true
+        };
+
+        if (!appData.all_transactions) appData.all_transactions = [];
+        if (!originalAppData.all_transactions) originalAppData.all_transactions = [];
+
+        appData.all_transactions.unshift(tx);
+        originalAppData.all_transactions.unshift(tx);
+
+        // Clear the input
+        input.value = '';
+
+        // Recalculate and save
+        recalculateAll();
+        scheduleSave();
+        showToast(`Added KES ${amount.toFixed(2)} cash expense to ${cat}`, 'success');
+    };
+
     window.onManualSpentChange = (month, cat, val) => {
-        if (!manualSpentConfig[month]) manualSpentConfig[month] = {};
+        // Deprecated: This function is no longer used after Priority 3 fix
+        // Cash expenses are now added via addCashExpense() which creates proper transactions
         if (val === '') {
-            delete manualSpentConfig[month][cat];
+            if (manualSpentConfig[month]) delete manualSpentConfig[month][cat];
         } else {
-            manualSpentConfig[month][cat] = parseFloat(val) || 0;
+            const amount = parseFloat(val) || 0;
+            if (amount > 0) {
+                // For backward compatibility, still create a manual transaction
+                const date = month + '-01';
+                const tx = {
+                    id: `manual-budget-${month}-${cat}-${Date.now()}`,
+                    receipt: `MANUAL-BUDGET-${month}-${cat}-${Date.now()}`,
+                    date: date,
+                    month: month,
+                    details: `Manual budget entry for ${cat}`,
+                    counterparty: `Manual: ${cat}`,
+                    status: 'Completed',
+                    flow: 'money_out',
+                    category: cat,
+                    amount: Math.round(amount * 100) / 100,
+                    balance: 0,
+                    needs_review: false,
+                    source: 'manual',
+                    category_locked: true
+                };
+
+                if (!appData.all_transactions) appData.all_transactions = [];
+                if (!originalAppData.all_transactions) originalAppData.all_transactions = [];
+
+                const existing = appData.all_transactions.find(t => t.receipt === tx.receipt);
+                if (!existing) {
+                    appData.all_transactions.unshift(tx);
+                    originalAppData.all_transactions.unshift(tx);
+                    scheduleSave();
+                }
+            }
         }
         recalculateDistribution();
     };
@@ -2474,16 +2753,16 @@ const renderRulesEditor = () => {
         row.style.cssText = 'display:flex;gap:8px;align-items:center;';
         row.id = `rule-row-${CSS.escape(cat)}`;
         row.innerHTML = `
-            <div style="width:150px;font-size:12px;font-weight:400;color:var(--text);flex-shrink:0;
-                        padding:4px 8px;background:var(--surface-2);border:1px solid var(--border);">
+            <div style="width:160px;font-size:12px;font-weight:400;color:var(--text);flex-shrink:0;
+                        height:36px;display:flex;align-items:center;padding:0 12px;background:var(--surface-2);border:1px solid var(--border);">
                 ${cat}
             </div>
             <input type="text" class="field" value="${keywords.join(', ')}"
-                style="flex:1;font-size:12px;height:34px;"
+                style="flex:1;font-size:12px;height:36px;"
                 onchange="categoryRules['${cat}'] = this.value.split(',').map(k=>k.trim().toLowerCase()).filter(Boolean)"
                 oninput="categoryRules['${cat}'] = this.value.split(',').map(k=>k.trim().toLowerCase()).filter(Boolean)"/>
             <button onclick="deleteRule('${cat}')"
-                style="background:none;border:none;color:var(--text-dim);cursor:pointer;padding:4px 8px;font-size:13px;"
+                style="background:none;border:none;color:var(--text-dim);cursor:pointer;padding:0 12px;height:36px;font-size:13px;"
                 title="Remove rule"><i class="fas fa-times"></i></button>
         `;
         container.appendChild(row);
@@ -2509,7 +2788,6 @@ window.deleteRule = (cat) => {
 };
 
 window.saveCategoryRules = async () => {
-    // Merge updated rules into current budgets payload
     try {
         const budRes = await fetch('budgets.json');
         const current = budRes.ok ? await budRes.json() : {};
@@ -2519,8 +2797,17 @@ window.saveCategoryRules = async () => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(current)
         });
+
         if (res.ok) {
-            showToast('Category rules saved. They will apply on the next PDF parse.', 'success');
+            showToast('Rules saved — reclassifying existing transactions…', 'success');
+            // Apply the updated rules retroactively to every transaction already in data.json
+            const reclass = await fetch('/api/reclassify', { method: 'POST' });
+            if (reclass.ok) {
+                await loadData();   // reload data.json + analytics.json into the browser
+                showToast('All transactions reclassified.', 'success');
+            } else {
+                showToast('Rules saved, but reclassification failed — try again.', 'error');
+            }
         } else {
             showToast('Failed to save rules.', 'error');
         }
@@ -2548,7 +2835,11 @@ const initCategoryRules = (rawBudgets) => {
             cfg[cat] = { pct, limit: budgetConfig[cat].limit || 0 };
         });
         const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
-        const payload = { categories: cfg, monthly_income: income, manual_spent: manualSpentConfig };
+
+        // Bug B fix: Fetch current budgets.json and merge to preserve category_rules
+        const budRes = await fetch('budgets.json');
+        const current = budRes.ok ? await budRes.json() : {};
+        const payload = { ...current, categories: cfg, monthly_income: income, manual_spent: manualSpentConfig };
 
         try {
             const res = await fetch('/api/budgets', {
@@ -2558,6 +2849,8 @@ const initCategoryRules = (rawBudgets) => {
                 btn.innerHTML = '<i class="fas fa-check"></i> Saved!';
                 btn.className = 'btn btn-blue';
                 budgetConfig = cfg;
+                // Trigger global save to ensure all changes are persisted
+                scheduleSave();
             } else throw new Error();
         } catch {
             btn.innerHTML = '<i class="fas fa-times"></i> Error';
@@ -2609,16 +2902,18 @@ const initCategoryRules = (rawBudgets) => {
         const merchants = {};
         transactions.forEach(tx => {
             if (tx.flow === 'money_in') {
-                s.total_in += tx.amount; s.net += tx.amount;
-                s.categories_in[tx.category] = (s.categories_in[tx.category] || 0) + tx.amount;
+                s.total_in = Math.round((s.total_in + tx.amount) * 100) / 100;
+                s.net = Math.round((s.net + tx.amount) * 100) / 100;
+                s.categories_in[tx.category] = Math.round(((s.categories_in[tx.category] || 0) + tx.amount) * 100) / 100;
             } else if (tx.flow === 'money_out') {
-                s.total_out += tx.amount; s.net -= tx.amount;
-                s.categories_out[tx.category] = (s.categories_out[tx.category] || 0) + tx.amount;
-                merchants[tx.counterparty] = (merchants[tx.counterparty] || 0) + tx.amount;
+                s.total_out = Math.round((s.total_out + tx.amount) * 100) / 100;
+                s.net = Math.round((s.net - tx.amount) * 100) / 100;
+                s.categories_out[tx.category] = Math.round(((s.categories_out[tx.category] || 0) + tx.amount) * 100) / 100;
+                merchants[tx.counterparty] = Math.round(((merchants[tx.counterparty] || 0) + tx.amount) * 100) / 100;
             }
             if (!s.monthly[tx.month]) s.monthly[tx.month] = { money_in: 0, money_out: 0, net: 0 };
-            s.monthly[tx.month][tx.flow] = (s.monthly[tx.month][tx.flow] || 0) + tx.amount;
-            s.monthly[tx.month].net += (tx.flow === 'money_in' ? tx.amount : -tx.amount);
+            s.monthly[tx.month][tx.flow] = Math.round(((s.monthly[tx.month][tx.flow] || 0) + tx.amount) * 100) / 100;
+            s.monthly[tx.month].net = Math.round((s.monthly[tx.month].net + (tx.flow === 'money_in' ? tx.amount : -tx.amount)) * 100) / 100;
         });
         s.top_merchants = Object.entries(merchants).map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount).slice(0, 10);
         return s;
@@ -2896,21 +3191,21 @@ const initCategoryRules = (rawBudgets) => {
         
         toRender.forEach((tx) => {
             const html = `
-                <div class="clarify-tx-card" id="ctx-${tx.receipt}">
+                <div class="clarify-tx-card" id="ctx-${tx.id}">
                     <div class="clarify-tx-row">
                         <span style="font-family:'JetBrains Mono';font-size:11px;color:var(--text-dim);">${tx.date}</span>
                         <span style="font-family:'JetBrains Mono';font-size:12px;color:var(--text);">${tx.flow === 'money_out' ? '-' : '+'}KES ${tx.amount}</span>
                     </div>
                     <div style="font-size:13px;font-weight:400;color:var(--blue-light);margin-bottom:2px;">${tx.counterparty || tx.counterpart || ''}</div>
                     <div style="font-size:11px;color:var(--text-dim);margin-bottom:10px;">${tx.details || ''}</div>
-                    
-                    <select class="clarify-select" id="csel-${tx.receipt}">
+
+                    <select class="clarify-select" id="csel-${tx.id}">
                         ${cats.map(c => `<option value="${c}" ${c === tx.category ? 'selected' : ''}>${c}</option>`).join('')}
                     </select>
-                    
+
                     <div class="clarify-actions">
-                        <button class="btn btn-outline" style="border-color:var(--border-2);color:var(--text-muted);" onclick="dismissClarification('${tx.receipt}')">Keep as ${tx.category}</button>
-                        <button class="btn btn-blue" onclick="applyClarification('${tx.receipt}')">Update</button>
+                        <button class="btn btn-outline" style="border-color:var(--border-2);color:var(--text-muted);" onclick="dismissClarification('${tx.id}')">Keep as ${tx.category}</button>
+                        <button class="btn btn-blue" onclick="applyClarification('${tx.id}')">Update</button>
                     </div>
                 </div>
             `;
@@ -2922,17 +3217,25 @@ const initCategoryRules = (rawBudgets) => {
         }
     }
 
-    function applyClarification(receipt) {
-        const sel = document.getElementById(`csel-${receipt}`);
+    function applyClarification(id) {
+        const sel = document.getElementById(`csel-${id}`);
         const newCat = sel.value;
-        
-        // Update in memory
-        const tx = appData.all_transactions.find(t => t.receipt === receipt);
+
+        const tx = appData.all_transactions.find(t => t.id === id);
         if (tx) {
             tx.category = newCat;
             tx.needs_review = false;
-            
-            // Auto-learn: add counterparty to category rules so it's automatic next time
+            tx.category_locked = true;  // Mark as user-classified to prevent retroactive override
+
+            if (originalAppData && originalAppData.all_transactions) {
+                const origTx = originalAppData.all_transactions.find(t => t.id === id);
+                if (origTx) {
+                    origTx.category = newCat;
+                    origTx.needs_review = false;
+                    origTx.category_locked = true;  // Mark as user-classified
+                }
+            }
+
             const cpty = (tx.counterparty || tx.counterpart || '').toLowerCase().trim();
             if (cpty && cpty.length > 2) {
                 if (!categoryRules[newCat]) categoryRules[newCat] = [];
@@ -2941,83 +3244,162 @@ const initCategoryRules = (rawBudgets) => {
                     if (typeof renderRulesList === 'function') renderRulesList();
                 }
             }
+
+            scheduleSave();          // persist automatically after each review
         }
-        
-        // Remove from pending
-        pendingClarifications = pendingClarifications.filter(t => t.receipt !== receipt);
+
+        pendingClarifications = pendingClarifications.filter(t => t.id !== id);
         updateClarificationBadge();
-        
-        // Animate out
-        const card = document.getElementById(`ctx-${receipt}`);
+
+        const card = document.getElementById(`ctx-${id}`);
         if (card) {
             card.style.opacity = '0';
             card.style.transform = 'translateX(20px)';
             setTimeout(() => renderClarificationList(), 300);
         }
-        
-        // Re-process UI with new data
+
         recalculateAll();
     }
 
-    function dismissClarification(receipt) {
-        const tx = appData.all_transactions.find(t => t.receipt === receipt);
-        if (tx) tx.needs_review = false;
-        pendingClarifications = pendingClarifications.filter(t => t.receipt !== receipt);
+    function dismissClarification(id) {
+        const tx = appData.all_transactions.find(t => t.id === id);
+        if (tx) {
+            tx.needs_review = false;
+            tx.category_locked = true;  // Mark as user-classified to prevent retroactive override
+        }
+
+        if (originalAppData && originalAppData.all_transactions) {
+            const origTx = originalAppData.all_transactions.find(t => t.id === id);
+            if (origTx) {
+                origTx.needs_review = false;
+                origTx.category_locked = true;  // Mark as user-classified
+            }
+        }
+
+        pendingClarifications = pendingClarifications.filter(t => t.id !== id);
         updateClarificationBadge();
         renderClarificationList();
+        scheduleSave();
     }
+
+    window.editTransactionCategory = (selectEl) => {
+        const id = selectEl.dataset.id;
+        const newCat = selectEl.value;
+
+        const tx = appData.all_transactions.find(t => t.id === id);
+        if (!tx) return;
+        const oldCat = tx.category;
+        if (oldCat === newCat) return;
+
+        tx.category = newCat;
+        tx.needs_review = false; // user has explicitly classified it
+        tx.category_locked = true; // Mark as user-classified to prevent retroactive override
+
+        if (originalAppData && originalAppData.all_transactions) {
+            const origTx = originalAppData.all_transactions.find(t => t.id === id);
+            if (origTx) {
+                origTx.category = newCat;
+                origTx.needs_review = false;
+                origTx.category_locked = true;
+            }
+        }
+
+        // Remove from pending review queue if it was there
+        pendingClarifications = pendingClarifications.filter(t => t.id !== id);
+        updateClarificationBadge();
+
+        // Auto-learn this counterparty for future classification (same behavior as clarify panel)
+        const cpty = (tx.counterparty || '').toLowerCase().trim();
+        if (cpty && cpty.length > 2) {
+            if (!categoryRules[newCat]) categoryRules[newCat] = [];
+            if (!categoryRules[newCat].includes(cpty)) {
+                categoryRules[newCat].push(cpty);
+                if (typeof renderRulesList === 'function') renderRulesList();
+            }
+        }
+
+        recalculateAll();   // updates Budget Cards, Analytics, charts immediately
+        scheduleSave();      // persists to data.json (debounced)
+        showToast(`Recategorized to ${newCat}`, 'success');
+    };
+
+    window.addManualTransaction = () => {
+        const dateEl   = document.getElementById('manual-tx-date');
+        const descEl   = document.getElementById('manual-tx-desc');
+        const flowEl   = document.getElementById('manual-tx-flow');
+        const catSel   = document.getElementById('manual-tx-cat');
+        const amountEl = document.getElementById('manual-tx-amount');
+
+        // Populate category options once, lazily, from existing budget/clarify categories
+        if (catSel.options.length === 0) {
+            getClarifyCategories().forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c; opt.innerText = c;
+                catSel.appendChild(opt);
+            });
+        }
+
+        const date   = dateEl.value;
+        const desc   = descEl.value.trim();
+        const flow   = flowEl.value;
+        const cat    = catSel.value;
+        const amount = parseFloat(amountEl.value);
+
+        if (!date)               { showToast('Pick a date.', 'error'); dateEl.focus(); return; }
+        if (!desc)                { showToast('Enter a description.', 'error'); descEl.focus(); return; }
+        if (!amount || amount <= 0) { showToast('Enter a valid amount.', 'error'); amountEl.focus(); return; }
+
+        const tx = {
+            id:           `manual-${Date.now()}-${Math.floor(Math.random()*1000)}`,
+            receipt:      `MANUAL-${Date.now()}-${Math.floor(Math.random()*1000)}`,
+            date:         date,
+            month:        date.slice(0, 7),
+            details:      desc,
+            counterparty: desc,
+            status:       'Completed',
+            flow:         flow,
+            category:     cat,
+            amount:       Math.round(amount * 100) / 100,
+            balance:      0,            // unknown for manual/cash entries — not on any statement
+            needs_review: false,
+            source:       'manual',     // ← marks this as a Layer-3 manual entry, distinct from PDF-parsed rows
+            category_locked: true       // Manual entries should never be auto-reclassified
+        };
+
+        if (!appData.all_transactions)        appData.all_transactions = [];
+        if (!originalAppData.all_transactions) originalAppData.all_transactions = [];
+        
+        // Check for duplicate receipt to prevent duplication
+        const existing = appData.all_transactions.find(t => t.receipt === tx.receipt);
+        if (existing) {
+            showToast('Transaction with this receipt already exists.', 'error');
+            return;
+        }
+        
+        appData.all_transactions.unshift(tx);
+        originalAppData.all_transactions.unshift(tx);
+
+        // Clear the form
+        dateEl.value = ''; descEl.value = ''; amountEl.value = '';
+
+        recalculateAll();   // Budget Cards / Analytics / Transactions table all update immediately
+        scheduleSave();      // persists to data.json
+        showToast('Manual transaction added.', 'success');
+    };
 
     function saveAllClarifications() {
         const btn = document.getElementById('clarify-save-btn');
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
         btn.disabled = true;
-        
-        // Save budgets.json first so the new learned rules persist
-        if (typeof saveCategoryRules === 'function') {
-            saveCategoryRules();
-        }
 
-        // Merge changes from current view into full original dataset
-        // This ensures category changes and clarifications are preserved
-        let dataToSave = originalAppData || appData;
-        
-        // If we have originalAppData and the current appData has modifications,
-        // merge those changes into the original dataset
-        if (originalAppData && appData && appData !== originalAppData) {
-            // Create a map of modified transactions from current view
-            const modifiedMap = new Map();
-            (appData.all_transactions || []).forEach(tx => {
-                modifiedMap.set(tx.receipt, tx);
-            });
-            
-            // Update original dataset with changes from current view
-            (originalAppData.all_transactions || []).forEach(tx => {
-                if (modifiedMap.has(tx.receipt)) {
-                    const modified = modifiedMap.get(tx.receipt);
-                    // Copy over the modified fields
-                    tx.category = modified.category;
-                    tx.needs_review = modified.needs_review;
-                }
-            });
-            
-            dataToSave = originalAppData;
-        }
-        
-        fetch('/api/save-data', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(dataToSave)
-        })
-        .then(r => r.json())
-        .then(res => {
+        // Use the global save function which saves everything (data.json, budgets.json, category_rules)
+        persistAppData().then(() => {
             btn.innerHTML = '<i class="fas fa-check"></i> Saved';
             setTimeout(() => {
                 btn.innerHTML = '<i class="fas fa-save"></i> Save All Updates';
                 btn.disabled = false;
             }, 2000);
-            showToast('Changes and new rules saved successfully!', 'success');
-        })
-        .catch(err => {
+        }).catch(err => {
             console.error(err);
             btn.innerHTML = '<i class="fas fa-times"></i> Error';
             btn.disabled = false;
@@ -3026,22 +3408,49 @@ const initCategoryRules = (rawBudgets) => {
     }
 
     function recalculateAll() {
-        // Build spending map by month from scratch
+        // Priority 2 fix: Refresh combined_summary on every reclassification
+        // This fixes Analytics charts and AI annual category totals going stale
+        if (typeof computeSummary === 'function') {
+            appData.combined_summary = computeSummary(appData.all_transactions);
+            if (originalAppData) originalAppData.combined_summary = appData.combined_summary;
+        }
+
+        // Build spending map by month from scratch.
+        // IMPORTANT: always use the FULL dataset here, not appData — appData can be
+        // year-filtered (see window.onGlobalYearChange), but the Budgets page's month
+        // selector is independent of the global year filter and must be able to see
+        // every month regardless of what that filter is currently set to.
+        const source = (originalAppData && originalAppData.all_transactions) || appData.all_transactions;
         const monthlySpent = {};
         const cats = {};
-        
-        appData.all_transactions.forEach(tx => {
+
+        source.forEach(tx => {
             if (tx.flow === 'money_out') {
                 const month = tx.month || tx.date.substring(0, 7);
                 if (!monthlySpent[month]) monthlySpent[month] = {};
                 const matchedCat = matchCategoryToBudget(tx.category);
-                monthlySpent[month][matchedCat] = (monthlySpent[month][matchedCat] || 0) + parseFloat(tx.amount);
-                cats[matchedCat] = true;
+                const amount = parseFloat(tx.amount);
+                if (!isNaN(amount)) {
+                    monthlySpent[month][matchedCat] = (monthlySpent[month][matchedCat] || 0) + amount;
+                    cats[matchedCat] = true;
+                }
             }
         });
-        
+
         spentByMonthCache = monthlySpent;
         recalculateDistribution();
+
+        // Re-render all modules that depend on categories so they reflect the update immediately.
+        // These three intentionally still use appData, since Overview/Analytics ARE meant to
+        // respect the active year filter — only the budget spend cache above needs the full set.
+        if (typeof renderCharts === 'function')        renderCharts(appData);
+        if (typeof renderTransactions === 'function')  renderTransactions(appData.all_transactions);
+        if (typeof renderAnalytics === 'function')     renderAnalytics(appData);
+
+        // Optional Fix 4: re-validate budget month dropdown after every classify
+        if (typeof populateMonthSelector === 'function' && appData) {
+            populateMonthSelector(appData);
+        }
     }
 
     // ══════════════════ MONTHLY LEDGER HISTORY ══════════════════
@@ -3151,10 +3560,5 @@ const initCategoryRules = (rawBudgets) => {
     });
 </script>
 <script src="ai_engine.js?v=8"></script>
-</body>
-</html>
-    });
-</script>
-<script src="ai_engine.js?v=7"></script>
 </body>
 </html>

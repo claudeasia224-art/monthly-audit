@@ -121,15 +121,12 @@ STRUCTURE YOUR RESPONSE with these exact HTML comment markers so the app can par
 
     function buildBudgetRows(month) {
         const income = getIncome();
-        if (typeof computeDistributionMetrics === 'function') {
-            return computeDistributionMetrics(income, month).rows;
-        }
+        // Bug C fix: Replace dead function calls with spentByMonthCache
+        const spentThisMonth = (typeof spentByMonthCache !== 'undefined' ? spentByMonthCache : {})[month] || {};
         return Object.entries(budgetConfig || {}).map(([cat, cfg]) => {
             const pct       = parseFloat(cfg.pct) || 0;
             const allocated = income * (pct / 100);
-            const spent     = (typeof getCategorySpent === 'function')
-                ? getCategorySpent(cat, month)
-                : 0;
+            const spent     = spentThisMonth[cat] || 0;
             return { cat, pct, allocated, spent, variance: allocated - spent };
         });
     }
@@ -178,6 +175,12 @@ Spend change : ${dOut >= 0 ? '+' : ''}${fmtPlain(dOut)}
             block += `  ${cat}: ${fmtPlain(amt)}\n`;
         });
 
+        // Priority 5 fix: Add unclassified transaction count
+        const unclassifiedCount = (appData.all_transactions||[]).filter(t => t.needs_review).length;
+        if (unclassifiedCount > 0) {
+            block += `\nNOTE: ${unclassifiedCount} transactions are still unclassified and excluded from category totals.\n`;
+        }
+
         const focusList = Array.isArray(focuses) ? focuses : [focuses];
         focusList.forEach(f => { const m = FOCUS_MODIFIERS[f]; if (m) block += '\n' + m; });
         if (question) block += `\n\nUSER QUESTION: "${question}" \u2014 address this specifically.`;
@@ -197,7 +200,30 @@ Net Cash Flow  : ${fmtPlain(s.net)}
 Savings Rate   : ${savingsRate}%
 Transactions   : ${s.transaction_count}
 
-MONTHLY BREAKDOWN:\n`;
+`;
+
+        // Priority 4 fix: Add budget context to annual prompt
+        const income = getIncome();
+        const annualIncome = income * 12;
+        block += `MONTHLY INCOME TARGET: ${fmtPlain(income)} (Annual: ${fmtPlain(annualIncome)})
+
+BUDGET ALLOCATIONS:
+`;
+        Object.entries(typeof budgetConfig !== 'undefined' ? budgetConfig : {}).forEach(([cat, cfg]) => {
+            const pct = parseFloat(cfg.pct) || 0;
+            const monthly = income * (pct/100);
+            block += `  ${cat}: ${pct}% → KES ${monthly.toLocaleString()}/mo (${fmtPlain(monthly*12)}/yr)\n`;
+        });
+
+        block += `\nPER-MONTH CATEGORY BREAKDOWN:\n`;
+        Object.entries(s.monthly||{}).sort().forEach(([m, d]) => {
+            const cats = (typeof spentByMonthCache !== 'undefined' ? spentByMonthCache : {})[m] || {};
+            const catStr = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,5)
+                .map(([c,v]) => `${c}: ${fmtPlain(v)}`).join(', ');
+            block += `  ${m}: ${catStr}\n`;
+        });
+
+        block += `\nMONTHLY BREAKDOWN:\n`;
         Object.entries(s.monthly||{}).sort().forEach(([m,d]) => {
             const net = (d.money_in||0) - (d.money_out||0);
             block += `  ${m}: IN ${fmtPlain(d.money_in||0)}  OUT ${fmtPlain(d.money_out||0)}  NET ${fmtPlain(net)}\n`;
@@ -207,6 +233,12 @@ MONTHLY BREAKDOWN:\n`;
         Object.entries(s.categories_out||{}).sort((a,b)=>b[1]-a[1]).forEach(([cat,amt]) => {
             block += `  ${cat}: ${fmtPlain(amt)}\n`;
         });
+
+        // Priority 5 fix: Add unclassified transaction count
+        const unclassifiedCount = (appData.all_transactions||[]).filter(t => t.needs_review).length;
+        if (unclassifiedCount > 0) {
+            block += `\nNOTE: ${unclassifiedCount} transactions are still unclassified and excluded from category totals.\n`;
+        }
 
         const focusList = Array.isArray(focuses) ? focuses : [focuses];
         focusList.forEach(f => { const m = FOCUS_MODIFIERS[f]; if (m) block += '\n' + m; });
@@ -235,7 +267,23 @@ Total Spend     : ${fmtPlain(totalSpend)}
 Active Days     : ${activeDays}
 Avg/Calendar Day: ${fmtPlain(totalSpend/30)}
 
-BY DAY OF WEEK:\n`;
+`;
+
+        // Priority 4 fix: Add budget context to daily prompt
+        const income = getIncome();
+        block += `MONTHLY INCOME: ${fmtPlain(income)}
+DAILY BUDGET LIMIT (implied): ${fmtPlain(income / 30)}
+
+CATEGORY BREAKDOWN THIS MONTH:
+`;
+        const spentMonth = (typeof spentByMonthCache !== 'undefined' ? spentByMonthCache : {})[month] || {};
+        Object.entries(spentMonth).sort((a,b) => b[1]-a[1]).forEach(([cat, amt]) => {
+            const cfg = (typeof budgetConfig !== 'undefined' ? budgetConfig : {})[cat];
+            const allocated = cfg ? income * ((parseFloat(cfg.pct)||0)/100) : 0;
+            block += `  ${cat}: Spent ${fmtPlain(amt)}${allocated ? ` / Budget ${fmtPlain(allocated)}` : ''}\n`;
+        });
+
+        block += `\nBY DAY OF WEEK:\n`;
         dow.forEach((name,i) => {
             block += `  ${name}: ${fmtPlain(dowTotals[i])} across ${dowCounts[i]} transactions\n`;
         });
@@ -244,6 +292,12 @@ BY DAY OF WEEK:\n`;
             const d = new Date(date + 'T12:00:00');
             block += `  ${date} (${dow[d.getDay()]}): ${fmtPlain(amt)}\n`;
         });
+
+        // Priority 5 fix: Add unclassified transaction count
+        const unclassifiedCount = (appData.all_transactions||[]).filter(t => t.needs_review).length;
+        if (unclassifiedCount > 0) {
+            block += `\nNOTE: ${unclassifiedCount} transactions are still unclassified and excluded from category totals.\n`;
+        }
 
         const focusList = Array.isArray(focuses) ? focuses : [focuses];
         focusList.forEach(f => { const m = FOCUS_MODIFIERS[f]; if (m) block += '\n' + m; });
@@ -333,7 +387,7 @@ BY DAY OF WEEK:\n`;
         return `<style>
 .ai-layout{display:grid;grid-template-columns:1fr 220px;gap:12px;align-items:start;}
 .ai-col{display:flex;flex-direction:column;gap:10px;}
-.ai-card{background:var(--surface);border:0.5px solid var(--border);border-radius:12px;overflow:hidden;}
+.ai-card{background:var(--surface);border:0.5px solid var(--border);border-radius:0;overflow:hidden;}
 .ai-card-head{padding:10px 14px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
 .ai-card-label{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);}
 .ai-step-tabs{display:flex;border-bottom:0.5px solid var(--border);}
@@ -343,27 +397,27 @@ BY DAY OF WEEK:\n`;
 .ai-step-tab.active .ai-step-num{background:var(--blue-dim);color:var(--blue-light);}
 .ai-step-tab.done .ai-step-num{background:rgba(34,197,94,.15);color:#22c55e;}
 .ai-period-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:14px;}
-.ai-period-card{border:0.5px solid var(--border);border-radius:8px;padding:10px;cursor:pointer;transition:all .15s;}
+.ai-period-card{border:0.5px solid var(--border);border-radius:0;padding:10px;cursor:pointer;transition:all .15s;}
 .ai-period-card.selected{border-color:var(--blue);background:var(--blue-dim);}
 .ai-pc-icon{font-size:15px;color:var(--text-dim);margin-bottom:5px;display:block;}
 .ai-period-card.selected .ai-pc-icon{color:var(--blue-light);}
 .ai-pc-title{font-size:12px;font-weight:500;color:var(--text);}
 .ai-pc-sub{font-size:10px;color:var(--text-dim);margin-top:2px;}
 .ai-chips{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;}
-.ai-chip{padding:5px 11px;border-radius:20px;font-size:11px;font-weight:400;cursor:pointer;border:0.5px solid var(--border);color:var(--text-dim);background:var(--surface-2);transition:all .15s;display:flex;align-items:center;gap:5px;}
+.ai-chip{padding:5px 11px;border-radius:0;font-size:11px;font-weight:400;cursor:pointer;border:0.5px solid var(--border);color:var(--text-dim);background:var(--surface-2);transition:all .15s;display:flex;align-items:center;gap:5px;}
 .ai-chip.active{background:var(--blue-dim);color:var(--blue-light);border-color:var(--blue);}
 .ai-chip.active.savings{background:rgba(34,197,94,.12);color:#22c55e;border-color:#22c55e;}
 .ai-chip.active.anomalies{background:rgba(239,68,68,.12);color:#ef4444;border-color:#ef4444;}
 .ai-chip.active.budget{background:rgba(201,168,76,.15);color:var(--gold-light);border-color:var(--gold);}
 .ai-chip.active.trends{background:rgba(167,139,250,.12);color:#a78bfa;border-color:#a78bfa;}
 .ai-question-row{padding:0 14px 14px;display:flex;gap:8px;}
-.ai-q-input{flex:1;font-size:12px;padding:7px 10px;border-radius:8px;border:0.5px solid var(--border);background:var(--surface-2);color:var(--text-muted);font-family:inherit;outline:none;}
+.ai-q-input{flex:1;font-size:12px;padding:7px 10px;border-radius:0;border:0.5px solid var(--border);background:var(--surface-2);color:var(--text-muted);font-family:inherit;outline:none;}
 .ai-q-input:focus{border-color:var(--blue);}
 .ai-divider{height:0.5px;background:var(--border);margin:0 14px;}
 .ai-gen-row{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;}
-.ai-btn-primary{background:var(--blue);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-size:12px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px;transition:opacity .15s;}
+.ai-btn-primary{background:var(--blue);color:#fff;border:none;border-radius:0;padding:8px 18px;font-size:12px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px;transition:opacity .15s;}
 .ai-btn-primary:disabled{opacity:.5;cursor:not-allowed;}
-.ai-btn-ghost{background:transparent;border:0.5px solid var(--border);border-radius:8px;padding:7px 12px;font-size:11px;color:var(--text-dim);cursor:pointer;display:flex;align-items:center;gap:5px;}
+.ai-btn-ghost{background:transparent;border:0.5px solid var(--border);border-radius:0;padding:7px 12px;font-size:11px;color:var(--text-dim);cursor:pointer;display:flex;align-items:center;gap:5px;}
 .ai-loading-wrap{display:none;text-align:center;padding:40px 20px;}
 .ai-spinner{width:28px;height:28px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:aispin 0.8s linear infinite;margin:0 auto 14px;}
 @keyframes aispin{to{transform:rotate(360deg);}}
@@ -371,7 +425,7 @@ BY DAY OF WEEK:\n`;
 .ai-output-section{margin-bottom:14px;}
 .ai-section-label{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin-bottom:6px;padding-bottom:5px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;gap:6px;}
 .ai-section-dot{width:6px;height:6px;border-radius:50%;}
-.ai-section-body{font-size:12px;color:var(--text-muted);line-height:1.7;background:var(--surface-2);border-radius:8px;padding:10px 12px;}
+.ai-section-body{font-size:12px;color:var(--text-muted);line-height:1.7;background:var(--surface-2);border-radius:0;padding:10px 12px;}
 .ai-section-body h3,.ai-section-body h4{color:var(--text);font-size:13px;font-weight:500;margin-bottom:6px;}
 .ai-section-body ul{padding-left:16px;}
 .ai-section-body li{margin-bottom:4px;}
@@ -379,7 +433,7 @@ BY DAY OF WEEK:\n`;
 .ai-section-body th,.ai-section-body td{padding:5px 8px;border-bottom:0.5px solid var(--border);text-align:left;}
 .ai-section-body th{color:var(--text-dim);font-weight:400;}
 .ai-action-row{display:flex;gap:6px;padding:10px 14px;border-top:0.5px solid var(--border);}
-.ai-action-btn{flex:1;padding:7px;font-size:11px;border-radius:8px;border:0.5px solid var(--border);color:var(--text-dim);background:var(--surface);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:background .15s;}
+.ai-action-btn{flex:1;padding:7px;font-size:11px;border-radius:0;border:0.5px solid var(--border);color:var(--text-dim);background:var(--surface);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:background .15s;}
 .ai-action-btn:hover{background:var(--surface-3);}
 .ai-action-btn.primary-action{background:var(--blue-dim);color:var(--blue-light);border-color:var(--blue);}
 .ai-action-btn.primary-action:hover{background:rgba(26,127,212,.25);}
@@ -418,7 +472,7 @@ BY DAY OF WEEK:\n`;
           <button class="ai-btn-ghost" style="padding:3px 9px;font-size:10px;" onclick="window.__aiExpandPeriod()">Change</button>
         </div>
         <div style="display:flex;gap:6px;margin-bottom:12px;">
-          <div id="ai-period-badge" style="background:var(--blue-dim);border:0.5px solid var(--blue);border-radius:8px;padding:5px 10px;font-size:11px;font-weight:500;color:var(--blue-light);display:flex;align-items:center;gap:5px;">
+          <div id="ai-period-badge" style="background:var(--blue-dim);border:0.5px solid var(--blue);border-radius:0;padding:5px 10px;font-size:11px;font-weight:500;color:var(--blue-light);display:flex;align-items:center;gap:5px;">
             <i class="fas fa-calendar-days"></i> ${periodLabel}
           </div>
         </div>
@@ -523,8 +577,8 @@ BY DAY OF WEEK:\n`;
         
         // Add auditor module after the main content
         const auditorHTML = `
-            <div class="card" id="ai-auditor-card" style="margin: 20px;">
-                <div class="card-header" style="justify-content:space-between; align-items:center;">
+            <div class="card" id="ai-auditor-card" style="margin-top: 20px;">
+                <div class="card-header">
                     <span class="card-title"><i class="fas fa-shield-halved" style="color:var(--blue-light);margin-right:6px;"></i>Integrity & System Auditor</span>
                     <button class="btn btn-outline" onclick="window.runSystemAudit()" style="font-size:11px; padding:4px 8px;" id="ai-audit-btn">
                         <i class="fas fa-play"></i> Run Audit

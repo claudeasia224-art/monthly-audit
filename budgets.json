@@ -4,8 +4,8 @@
       "pct": 43,
       "limit": 35000
     },
-    "Food": {
-      "pct": 15,
+    "Food and Shopping": {
+      "pct": 16,
       "limit": 15000
     },
     "Electricity": {
@@ -17,27 +17,35 @@
       "limit": 3000
     },
     "Water": {
-      "pct": 5,
+      "pct": 2,
       "limit": 2000
     },
     "Savings": {
-      "pct": 15,
+      "pct": 8.5,
       "limit": 0
     },
-    "Transport": {
+    "Transport and Fuel": {
       "pct": 5,
       "limit": 5000
     },
+    "Entertainment, Leisure and Eat Out": {
+      "pct": 4,
+      "limit": 0
+    },
+    "Loans and Overdrafts": {
+      "pct": 2,
+      "limit": 0
+    },
+    "Airtime and Bundles": {
+      "pct": 2,
+      "limit": 0
+    },
+    "Bank and M-Pesa Charges": {
+      "pct": 2,
+      "limit": 0
+    },
     "Other": {
-      "pct": 3.5,
-      "limit": 0
-    },
-    "Airtime": {
-      "pct": 2,
-      "limit": 0
-    },
-    "Transfer and Payment Charges": {
-      "pct": 2,
+      "pct": 6,
       "limit": 0
     }
   },
@@ -51,69 +59,175 @@
     }
   },
   "category_rules": {
-    "Rent": [
-      "whitelotus",
-      "prime bank",
-      "primebank"
+    "Bank and M-Pesa Charges": [
+      "customer transfer of funds charge",
+      "pay merchant charge",
+      "withdrawal charge",
+      "transaction charge",
+      "charge",
+      "mpesa charge",
+      "bank charge",
+      "excise duty",
+      "fee"
     ],
-    "Water": [
-      "water"
+    "Loans and Overdrafts": [
+      "fuliza",
+      "okoa",
+      "overdraft",
+      "over draft",
+      "od loan",
+      "loan repayment",
+      "bank loan",
+      "credit party",
+      "mpesa loan",
+      "m-shwari",
+      "kcb mpesa",
+      "loan",
+      "overdraft of credit party"
+    ],
+    "Internet": [
+      "safaricom home",
+      "saf home",
+      "faiba",
+      "wavex",
+      "zuku",
+      "mawingu",
+      "internet",
+      "fibre",
+      "fiber",
+      "broadband",
+      "wifi"
+    ],
+    "Airtime and Bundles": [
+      "airtime",
+      "bundle",
+      "bundles",
+      "data",
+      "customer bundle purchase",
+      "safaricom offers",
+      "safaricom",
+      "airtel",
+      "telkom",
+      "brian mbuthia"
+    ],
+    "Transport and Fuel": [
+      "fuel",
+      "petrol",
+      "diesel",
+      "shell",
+      "rubis",
+      "total",
+      "totalenergies",
+      "ola",
+      "hashi",
+      "galana",
+      "oilibya",
+      "lexo",
+      "petrol station",
+      "service station",
+      "caltex",
+      "totalenergies milimani",
+      "bendito santos",
+      "lalji ramji filling station ltd-mafuko industries",
+      "george kamenya",
+      "petro oil kenya meru"
+    ],
+    "Food and Shopping": [
+      "naivas",
+      "quickmart",
+      "magunas",
+      "tuskys",
+      "chandarana",
+      "carrefour",
+      "bei sawa",
+      "sayyen",
+      "supermarket",
+      "shop",
+      "store",
+      "mart",
+      "groceries",
+      "market",
+      "wilfred mugambi",
+      "pay bill to 542400 - times u sacco society acc. mtech",
+      "merchant payment online to 747076 - magunas meru"
+    ],
+    "Entertainment, Leisure and Eat Out": [
+      "hotel",
+      "resort",
+      "club",
+      "pub",
+      "bar",
+      "grill",
+      "restaurant",
+      "cafe",
+      "lounge",
+      "black perch",
+      "winners",
+      "checkmate",
+      "airmans pavilion",
+      "mohans",
+      "mohans liquids hub",
+      "kinginya",
+      "makena doris",
+      "ken kirimi mutuiri",
+      "lenity murugi 4",
+      "anita mburugu",
+      "rural bliss",
+      "herms wines and spirits 4",
+      "la city mulika 5",
+      "sobieskie liqour store 5",
+      "customer payment to small business to - 2541******667 anita"
     ],
     "Electricity": [
       "kplc",
       "kenya power",
-      "tokens"
-    ],
-    "Internet": [
-      "zuku",
-      "safaricom home",
-      "jtl",
-      "faiba"
-    ],
-    "Food": [
-      "naivas",
-      "carrefour",
-      "quickmart",
-      "chandarana",
-      "cleanshelf",
-      "sayyen"
-    ],
-    "Fuel": [
-      "total energies",
-      "shell",
-      "turkwel",
-      "rubis"
-    ],
-    "Income": [
-      "business payment",
-      "funds received",
-      "salary",
-      "pesa pap"
-    ],
-    "Airtime": [
-      "airtime",
-      "safaricom",
-      "top-up",
-      "airtel",
-      "customer bundle purchase",
-      "customer bundle purchase to 826915safaricom offers by - 07**"
-    ],
-    "Transfer and Payment Charges": [
-      "transfer of funds charge",
-      "pay bill charge",
-      "pay merchant charge",
-      "withdrawal charge",
-      "charge",
-      "transfer charge",
-      "customer transfer of funds charge"
+      "prepaid token",
+      "electricity"
     ],
     "Other": [
-      "makena doris",
+      "im bank c2b acc. 23806",
+      "im bank",
+      "c2b acc. 23806",
+      "customer transfer to",
       "namaloba",
+      "wanyonyi",
       "kathomi",
+      "gitari",
+      "charles ndunga",
+      "ndunga",
+      "mworia",
+      "mugaa",
+      "joyce gakii",
+      "mboroki",
+      "fridah",
+      "wanja",
+      "wilfred mugambi",
+      "mugambi",
       "harrison",
+      "mutuma",
+      "kobia",
+      "alex murithi",
+      "moses karani",
+      "pay bill charge",
+      "victor mwirigi karuru",
       "namaloba wanyonyi",
-      "kathomi gitari"
+      "pay bill to 247247 - equity paybill account acc. 144273",
+      "pay bill to 522533 - lipa na kcb acc. 7669397",
+      "pay bill to 522533 - lipa na kcb acc. 7668397",
+      "pay bill to 247247 - equity paybill account acc. 522399",
+      "brian munene",
+      "kathomi gitari",
+      "lilian gacheri",
+      "pay bill to 542542 - im bank c2b acc. 23806",
+      "pay bill to 542400 - times u sacco society acc. 44281",
+      "pay bill to 529914 - kingdom bank- alternate paybill acc. 24",
+      "pay bill to 247247 - equity paybill account acc. 0766250006",
+      "pay bill to 522533 - lipa na kcb acc. 8046246"
+    ],
+    "Family & Friends": [],
+    "Rent": [
+      "prime bank ltd acc. whitelotus -d7",
+      "prime bank ltd acc. whitelotus - d7"
     ]
   }
 }

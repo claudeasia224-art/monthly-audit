@@ -395,13 +395,82 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({"status": "success"}).encode('utf-8'))
-                print(f"[API] Saved updated data.json ({len(payload.get('all_transactions', []))} transactions)")
+                n_tx = len(payload.get('all_transactions', []))
+                print(f"[API] Saved updated data.json ({n_tx} transactions)")
+                # Rebuild analytics.json so it reflects the updated categories
+                try:
+                    analytics_result = subprocess.run(
+                        [sys.executable, 'analytics.py'],
+                        cwd=DIRECTORY, capture_output=True, text=True, timeout=60
+                    )
+                    if analytics_result.returncode == 0:
+                        print(f"[API] analytics.json rebuilt after save-data")
+                    else:
+                        print(f"[WARN] analytics.py failed: {analytics_result.stderr[:200]}")
+                except Exception as ae:
+                    print(f"[WARN] Could not rebuild analytics: {ae}")
                     
             except json.JSONDecodeError:
                 self.send_response(400)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({"error": "Invalid JSON"}).encode('utf-8'))
+
+        elif self.path == '/api/rebuild-analytics':
+            try:
+                result = subprocess.run(
+                    [sys.executable, 'analytics.py'],
+                    cwd=DIRECTORY, capture_output=True, text=True, timeout=60
+                )
+                if result.returncode == 0:
+                    print(f"[API] analytics.json rebuilt via /api/rebuild-analytics")
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"status": "success"}).encode('utf-8'))
+                else:
+                    self.send_response(500)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": result.stderr[:500]}).encode('utf-8'))
+            except Exception as e:
+                self.send_response(500)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
+
+        elif self.path == '/api/reclassify':
+            # Re-applies current category_rules to ALL existing transactions without re-reading PDFs.
+            print(f"[API] Reclassify-all triggered...")
+            try:
+                result = subprocess.run(
+                    [sys.executable, 'parse_mpesa.py', '--reclassify'],
+                    cwd=DIRECTORY, capture_output=True, text=True, timeout=60
+                )
+                print(result.stdout)
+                if result.returncode != 0:
+                    self.send_response(500)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": result.stderr[:500]}).encode('utf-8'))
+                    return
+
+                analytics_result = subprocess.run(
+                    [sys.executable, 'analytics.py'],
+                    cwd=DIRECTORY, capture_output=True, text=True, timeout=60
+                )
+                if analytics_result.returncode != 0:
+                    print(f"[WARN] analytics.py failed: {analytics_result.stderr[:200]}")
+
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "success", "output": result.stdout}).encode('utf-8'))
+            except Exception as e:
+                self.send_response(500)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
 
         else:
             self.send_response(404)
