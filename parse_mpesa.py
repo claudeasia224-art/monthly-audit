@@ -50,6 +50,64 @@ def make_transaction_id(receipt: str, date: str, amount: float, flow: str, index
     basis = f"{receipt}|{date}|{amount}|{flow}|{index}"
     return hashlib.sha1(basis.encode('utf-8')).hexdigest()[:16]
 
+SALARY_BANKS = [
+    'ncba', 'absa', 'equity', 'kcb', 'family bank', 'i&m', 'i and m', 'co-op', 'coop'
+]
+
+REFUND_PATTERNS = [
+    'reversal', 'refund'
+]
+
+def classify_money_in(txn: dict):
+    """Returns one of the 5 Money In categories, or None if no rule matched
+    (should route to the verify/clarify queue, never silently guessed)."""
+    if txn.get('flow') != 'money_in':
+        return None  # not money in at all, not our concern
+
+    cp = (txn.get('counterparty') or '').lower()
+    det = (txn.get('details') or '').lower()
+
+    # 1. Savings Draw -- check FIRST, before generic bank/loan rules, since
+    #    M-Shwari Withdraw must not fall into Loans and Overdrafts.
+    if 'mshwari' in det.replace('m-shwari', 'mshwari') and 'withdraw' in det:
+        return 'Savings Draw'
+
+    # 2. Refunds -- any reversal/refund pattern, regardless of source.
+    #    Check before the bank rule, since some refunds (e.g. Prime Bank rent
+    #    refund) would otherwise match the bank list and be miscounted as Salary.
+    if any(p in det for p in REFUND_PATTERNS):
+        return 'Refunds'
+
+    # 3. Loans and Overdrafts -- overdraft/Fuliza/loan-disbursement language.
+    if 'overdraft' in cp or 'overdraw' in det or 'fuliza' in det or 'loan' in cp or 'loan' in det:
+        return 'Loans and Overdrafts'
+
+    # 4. Salary -- any positive transaction from a named bank channel.
+    #    NOTE: this is deliberately broad per explicit confirmation that "any amount
+    #    that came from my bank accounts is actually from salary" (the one stated
+    #    exception, Prime Bank refunds, is already caught by rule #2 above since it
+    #    matches the refund pattern first).
+    if any(b in cp for b in SALARY_BANKS) or 'via api' in cp or 'bulk' in cp:
+        return 'Salary'
+
+    # 5. Mpesa In -- person-to-person M-Pesa transfer.
+    #    Matches both "Funds received from - <name>" and direct-name counterparty formats.
+    if 'funds received from' in det or (
+        cp and cp[0:1].isalpha() and ' ' in cp.strip() and 'via api' not in cp
+    ):
+        return 'Mpesa In'
+
+    return None  # unmatched -- route to verify/clarify queue, do not guess
+
+def classify_money_out_mshwari(txn: dict):
+    det = (txn.get('details') or '').lower()
+    if 'mshwari' in det.replace('m-shwari', 'mshwari'):
+        if 'loan repayment' in det:
+            return 'Loan Repayment'
+        if 'deposit' in det:
+            return 'Savings'
+    return None
+
 # ── User-configurable category rules (loaded once at startup) ──────────
 _USER_RULES: dict[str, list[str]] = {}
 
@@ -66,7 +124,7 @@ def load_user_rules(budgets_path: str = 'budgets.json') -> None:
     except (FileNotFoundError, json.JSONDecodeError):
         _USER_RULES = {}
 
-def categorize_transaction(details: str) -> str:
+def categorize_transaction(details: str, flow: str = 'money_out') -> str:
     """Derive a clean category from the transaction details string.
 
     Priority order:
@@ -81,8 +139,9 @@ def categorize_transaction(details: str) -> str:
             return category
 
     # 2. Generic M-PESA Categories (fallback)
-    if any(k in details_lower for k in ['business payment', 'funds received', 'salary', 'pesa pap']):
-        return 'Income'
+    if flow == 'money_in':
+        # Money In transactions use the new classifier
+        return 'Income'  # fallback for unmatched money_in, will be marked needs_review
     elif 'overdraft of credit' in details_lower or 'fuliza' in details_lower:
         return 'Overdrafts'
     elif 'od loan repayment' in details_lower:
@@ -235,12 +294,34 @@ def parse_pdf(pdf_path):
                         else:
                             flow = 'neutral'
                             amount = 0.0
-                        
-                        category    = categorize_transaction(details)
+
                         counterpart = extract_counterparty(details)
-                        
-                        # Flag ambiguous transactions for user review
-                        needs_review = category in ('Other', 'Pay Bill', 'Food & Shopping', 'Customer Transfer', 'Transfer and Payment Charges')
+
+                        # Apply Money In classifier for money_in transactions
+                        if flow == 'money_in':
+                            category = classify_money_in({
+                                'counterparty': counterpart,
+                                'details': details,
+                                'flow': flow
+                            })
+                            if category is None:
+                                # Unmatched money_in transactions go to verify queue
+                                category = 'Income'
+                                needs_review = True
+                            else:
+                                needs_review = False
+                        else:
+                            # For money_out, check M-Shwari patterns first
+                            mshwari_cat = classify_money_out_mshwari({
+                                'details': details
+                            })
+                            if mshwari_cat:
+                                category = mshwari_cat
+                                needs_review = False
+                            else:
+                                category = categorize_transaction(details, flow)
+                                # Flag ambiguous transactions for user review
+                                needs_review = category in ('Other', 'Pay Bill', 'Food & Shopping', 'Customer Transfer', 'Transfer and Payment Charges')
                         
                         # Normalize multi-line text
                         details_clean = ' '.join(details.split())
@@ -465,8 +546,7 @@ TEXT:
             elif amount_out > 0:
                 flow = "money_out"
                 amt = amount_out
-                
-            cat = categorize_transaction(row.get("details", ""))
+
             raw_date = str(row.get("date", "")).strip()
 
             # Validate date format; flag rather than silently default to 2023-01-01
@@ -480,20 +560,46 @@ TEXT:
                 print(f"        [WARN] LLM returned missing/invalid date for row {i}: '{raw_date}' — defaulting to today and flagging for review.")
 
             month_str = date_str[:7]
-            
+
             rec = str(row.get("receipt", ""))
             if not rec or rec == "None": rec = f"AI-GEN-{i}"
-            
-            # Flag ambiguous transactions for user review
-            needs_review = cat in ('Other', 'Pay Bill', 'Food & Shopping', 'Customer Transfer', 'Transfer Charge')
-            
+
+            counterpart = str(row.get("counterparty", ""))
+            details = str(row.get("details", ""))
+
+            # Apply Money In classifier for money_in transactions
+            if flow == 'money_in':
+                cat = classify_money_in({
+                    'counterparty': counterpart,
+                    'details': details,
+                    'flow': flow
+                })
+                if cat is None:
+                    # Unmatched money_in transactions go to verify queue
+                    cat = 'Income'
+                    needs_review = True
+                else:
+                    needs_review = False
+            else:
+                # For money_out, check M-Shwari patterns first
+                mshwari_cat = classify_money_out_mshwari({
+                    'details': details
+                })
+                if mshwari_cat:
+                    cat = mshwari_cat
+                    needs_review = False
+                else:
+                    cat = categorize_transaction(details, flow)
+                    # Flag ambiguous transactions for user review
+                    needs_review = cat in ('Other', 'Pay Bill', 'Food & Shopping', 'Customer Transfer', 'Transfer Charge')
+
             txns.append({
                 "id": make_transaction_id(rec, date_str, round(amt, 2), flow, len(txns)),
                 "receipt": rec,
                 "date": date_str,
                 "month": month_str,
-                "details": str(row.get("details", "")),
-                "counterparty": str(row.get("counterparty", "")),
+                "details": details,
+                "counterparty": counterpart,
                 "status": "Completed",
                 "flow": flow,
                 "category": cat,

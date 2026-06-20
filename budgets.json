@@ -47,6 +47,22 @@
     "Other": {
       "pct": 6,
       "limit": 0
+    },
+    "Salary": {
+      "pct": 0,
+      "limit": 0
+    },
+    "Mpesa In": {
+      "pct": 0,
+      "limit": 0
+    },
+    "Refunds": {
+      "pct": 0,
+      "limit": 0
+    },
+    "Savings Draw": {
+      "pct": 0,
+      "limit": 0
     }
   },
   "monthly_income": 70000,
@@ -96,7 +112,8 @@
       "fibre",
       "fiber",
       "broadband",
-      "wifi"
+      "wifi",
+      "jetspeed networks 1. acc. v46894"
     ],
     "Airtime and Bundles": [
       "airtime",
@@ -108,7 +125,8 @@
       "safaricom",
       "airtel",
       "telkom",
-      "brian mbuthia"
+      "brian mbuthia",
+      "pay bill to 522533 - lipa na kcb acc. 7669397"
     ],
     "Transport and Fuel": [
       "fuel",
@@ -130,7 +148,8 @@
       "bendito santos",
       "lalji ramji filling station ltd-mafuko industries",
       "george kamenya",
-      "petro oil kenya meru"
+      "petro oil kenya meru",
+      "jacksprings enterprises limited- supply"
     ],
     "Food and Shopping": [
       "naivas",
@@ -155,7 +174,7 @@
       "hotel",
       "resort",
       "club",
-      "pub",
+      "pay bill to 4184147 - pooltrex systems limited acc. 050 pub",
       "bar",
       "grill",
       "restaurant",
@@ -176,7 +195,14 @@
       "herms wines and spirits 4",
       "la city mulika 5",
       "sobieskie liqour store 5",
-      "customer payment to small business to - 2541******667 anita"
+      "customer payment to small business to - 2541******667 anita",
+      "catherine murugu",
+      "martin mugambi mutai",
+      "hydah ntinyari",
+      "vincent oduma",
+      "ether liquor store",
+      "litany liquor ltd 2",
+      "gent baazar wines and spirit ltd 2"
     ],
     "Electricity": [
       "kplc",
@@ -222,12 +248,48 @@
       "pay bill to 542400 - times u sacco society acc. 44281",
       "pay bill to 529914 - kingdom bank- alternate paybill acc. 24",
       "pay bill to 247247 - equity paybill account acc. 0766250006",
-      "pay bill to 522533 - lipa na kcb acc. 8046246"
+      "pay bill to 522533 - lipa na kcb acc. 8046246",
+      "pay bill to 522533 - lipa na kcb acc. 6357147",
+      "pay bill to 522533 - lipa na kcb acc. 7807352",
+      "joram muchui ncere",
+      "pay bill to 507900 - transnation sacco society ltd acc. 4070",
+      "martin mwenda",
+      "pay bill to 542400 - times u sacco society acc. 2580",
+      "customer withdrawal at agent till 2091290 - felwil agencies",
+      "pay bill to 625625 - national bank of kenya -nbk acc. 044277",
+      "teresa nkatha muroki",
+      "joyreen makena",
+      "pay bill to 522533 - lipa na kcb acc. 8014945",
+      "miltac angencies",
+      "pay bill to 222111 - family bank pesa pap acc. 2875763"
     ],
     "Family & Friends": [],
     "Rent": [
       "prime bank ltd acc. whitelotus -d7",
-      "prime bank ltd acc. whitelotus - d7"
+      "prime bank ltd acc. whitelotus - d7",
+      "pay bill to 222111 - family bank pesa pap acc. 2875763"
+    ],
+    "Mpesa In": [
+      "namaloba wanyonyi",
+      "charles ndunga",
+      "nancy mutuma",
+      "erastus mutwiri",
+      "john wambugu",
+      "jamlick mwandiki",
+      "debra kimathi",
+      "lizberry riungu"
+    ],
+    "Food & Shopping": [
+      "betty kawira"
+    ],
+    "Refunds": [
+      "prime bank limited via api"
+    ],
+    "Salary": [
+      "family bank ltd pesa pap via api",
+      "exness ke limited via api",
+      "equity bulk account via api",
+      "co-op bank via api"
     ]
   }
 }

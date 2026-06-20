@@ -41,11 +41,22 @@ STRUCTURE YOUR RESPONSE with these exact HTML comment markers so the app can par
     };
 
     const getIncome = () => {
-        let val = parseFloat(document.getElementById('monthly-income-input')?.value);
-        if (isNaN(val)) return 0; // Return 0 instead of phantom 80000
-        if (val < 0) return 0;
-        if (val > 10000000) return 10000000; // Cap at 10M to prevent token explosion in LLM prompt
-        return val;
+        // Calculate from Money In categories: Salary + Mpesa In + Loans & Overdrafts + Refunds
+        const month = getRefMonth();
+        const catsByMonth = (appData.combined_summary.categories_in_by_month || {})[month] || {};
+        const incomeCats = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds'];
+        const calculatedIncome = incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
+
+        // Fall back to manual input if calculated income is 0
+        let manualVal = parseFloat(document.getElementById('monthly-income-input')?.value);
+        if (isNaN(manualVal)) manualVal = 0;
+        if (manualVal < 0) manualVal = 0;
+        if (manualVal > 10000000) manualVal = 10000000;
+
+        // Use calculated income if available, otherwise fall back to manual input
+        const finalIncome = calculatedIncome > 0 ? calculatedIncome : manualVal;
+        if (finalIncome > 10000000) return 10000000;
+        return finalIncome;
     };
     const prevMonth  = (month) => {
         const months = Object.keys(appData?.combined_summary?.monthly || {}).sort();
@@ -169,6 +180,21 @@ Spend change : ${dOut >= 0 ? '+' : ''}${fmtPlain(dOut)}
             block += `  ${r.cat}: Budget ${fmtPlain(r.allocated)} | Actual ${fmtPlain(r.spent)} | ${status}\n`;
         });
 
+        block += `\nMONEY IN BREAKDOWN:\n`;
+        const catsByMonth = (appData.combined_summary.categories_in_by_month || {})[month] || {};
+        const incomeCats = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds'];
+        incomeCats.forEach(cat => {
+            block += `  ${cat}: KES ${(catsByMonth[cat] || 0).toFixed(2)}\n`;
+        });
+        const savingsDraw = catsByMonth['Savings Draw'] || 0;
+        const totalIncome = incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
+        block += `  Total Monthly Income: KES ${totalIncome.toFixed(2)}\n`;
+        block += `  Savings Draw (excluded from income, your own money): KES ${savingsDraw.toFixed(2)}\n`;
+
+        block += `\nLOAN REPAYMENT (money_out):\n`;
+        const loanRepayment = catsByMonth['Loan Repayment'] || 0;
+        block += `  Loan Repayment: KES ${loanRepayment.toFixed(2)}\n`;
+
         block += `\nM-PESA CATEGORIES:\n`;
         const mpesaCats = (typeof spentByMonthCache !== 'undefined' ? spentByMonthCache : {})[month] || {};
         Object.entries(mpesaCats).sort((a,b) => b[1]-a[1]).forEach(([cat, amt]) => {
@@ -207,7 +233,17 @@ Transactions   : ${s.transaction_count}
         const annualIncome = income * 12;
         block += `MONTHLY INCOME TARGET: ${fmtPlain(income)} (Annual: ${fmtPlain(annualIncome)})
 
-BUDGET ALLOCATIONS:
+MONEY IN BREAKDOWN (ALL TIME):
+`;
+        const incomeCats = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds', 'Savings Draw'];
+        incomeCats.forEach(cat => {
+            block += `  ${cat}: KES ${(s.categories_in[cat] || 0).toFixed(2)}\n`;
+        });
+
+        block += `LOAN REPAYMENT (money_out, ALL TIME):\n`;
+        block += `  Loan Repayment: KES ${(s.categories_out['Loan Repayment'] || 0).toFixed(2)}\n`;
+
+        block += `BUDGET ALLOCATIONS:
 `;
         Object.entries(typeof budgetConfig !== 'undefined' ? budgetConfig : {}).forEach(([cat, cfg]) => {
             const pct = parseFloat(cfg.pct) || 0;
@@ -274,7 +310,23 @@ Avg/Calendar Day: ${fmtPlain(totalSpend/30)}
         block += `MONTHLY INCOME: ${fmtPlain(income)}
 DAILY BUDGET LIMIT (implied): ${fmtPlain(income / 30)}
 
-CATEGORY BREAKDOWN THIS MONTH:
+MONEY IN BREAKDOWN:
+`;
+        const catsByMonth = (appData.combined_summary.categories_in_by_month || {})[month] || {};
+        const incomeCats = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds'];
+        incomeCats.forEach(cat => {
+            block += `  ${cat}: KES ${(catsByMonth[cat] || 0).toFixed(2)}\n`;
+        });
+        const savingsDraw = catsByMonth['Savings Draw'] || 0;
+        const totalIncome = incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
+        block += `  Total Monthly Income: KES ${totalIncome.toFixed(2)}\n`;
+        block += `  Savings Draw (excluded from income, your own money): KES ${savingsDraw.toFixed(2)}\n`;
+
+        block += `LOAN REPAYMENT (money_out):\n`;
+        const loanRepayment = catsByMonth['Loan Repayment'] || 0;
+        block += `  Loan Repayment: KES ${loanRepayment.toFixed(2)}\n`;
+
+        block += `CATEGORY BREAKDOWN THIS MONTH:
 `;
         const spentMonth = (typeof spentByMonthCache !== 'undefined' ? spentByMonthCache : {})[month] || {};
         Object.entries(spentMonth).sort((a,b) => b[1]-a[1]).forEach(([cat, amt]) => {
@@ -899,7 +951,7 @@ If you find anomalies, output a short HTML unordered list (<ul><li>...</li></ul>
         try {
             let fullResponse = '';
             await groq(SYSTEM_AUDITOR_PROMPT, userPrompt, 500, (chunk) => {
-                fullResponse += chunk;
+                fullResponse = chunk;
             });
             
             fullResponse = fullResponse.trim();

@@ -768,72 +768,6 @@
             margin-left: 6px;
         }
 
-        /* Anomaly Bell Notification */
-        .anomaly-bell {
-            width: 40px;
-            height: 36px;
-            box-sizing: border-box;
-            padding: 0 12px;
-            background: var(--surface);
-            backdrop-filter: blur(12px);
-            border: 1px solid var(--border);
-            border-radius: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            opacity: 1;
-            pointer-events: auto;
-            position: relative;
-            flex-shrink: 0;
-        }
-        .anomaly-bell:hover {
-            border-color: var(--border-2);
-            box-shadow: 0 0 15px rgba(255,255,255,0.1);
-        }
-        .anomaly-bell.inactive i {
-            color: var(--text-dim);
-            animation: none;
-        }
-        .anomaly-bell.active i {
-            color: var(--red);
-            animation: bell-ring 2s ease-in-out infinite;
-        }
-        .anomaly-bell.active:hover {
-            border-color: var(--red);
-            box-shadow: 0 0 15px var(--red-dim);
-        }
-        .anomaly-bell i {
-            font-size: 16px;
-            transition: color 0.3s ease;
-        }
-        .anomaly-bell .bell-badge {
-            position: absolute;
-            top: -4px;
-            right: -4px;
-            min-width: 18px;
-            height: 18px;
-            background: var(--red);
-            color: white;
-            font-size: 10px;
-            font-weight: 600;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 0 5px;
-            border-radius: 0;
-            animation: pulse 2s infinite;
-        }
-        .anomaly-bell.active .bell-badge {
-            display: flex;
-        }
-        @keyframes bell-ring {
-            0%, 100% { transform: rotate(0deg); }
-            10%, 30% { transform: rotate(-15deg); }
-            20%, 40% { transform: rotate(15deg); }
-            50% { transform: rotate(0deg); }
-        }
 
         /* Global Loader */
         #global-loader {
@@ -929,10 +863,6 @@
                 <div class="user-badge"><i class="fas fa-circle" style="font-size:7px;"></i> Pro Member</div>
             </div>
         </div>
-        <div style="position:absolute; right:20px; top:50%; transform:translateY(-50%); cursor:pointer;" onclick="switchTab('tab-ai', document.getElementById('nav-ai'))">
-            <i class="fas fa-bell" id="audit-bell" style="color:var(--text-muted); font-size:16px; transition:color 0.3s;"></i>
-            <div id="audit-badge" style="display:none; position:absolute; top:-2px; right:-2px; width:8px; height:8px; background:var(--red); border-radius:50%; border:2px solid var(--surface-light);"></div>
-        </div>
     </div>
 </aside>
 
@@ -961,9 +891,10 @@
                     </button>
                     <button class="acct-btn" id="acc-mpesa" onclick="setAccountFilter('mpesa',this)">M-PESA</button>
                     <button class="acct-btn" id="acc-bank" onclick="setAccountFilter('bank',this)">Bank</button>
-                    <div class="anomaly-bell inactive" id="anomaly-bell" onclick="handleBellClick()">
-                        <i class="fas fa-bell"></i>
-                        <div class="bell-badge" id="bell-badge-count">0</div>
+                    <div style="cursor:pointer; display:flex; align-items:center; justify-content:center; width:36px; height:36px; position:relative;" onclick="handleBellClick()">
+                        <i class="fas fa-bell" id="audit-bell" style="color:var(--text-muted); font-size:16px; transition:color 0.3s;"></i>
+                        <div id="audit-badge" style="display:none; position:absolute; top:-2px; right:-2px; width:8px; height:8px; background:var(--red); border-radius:50%; border:2px solid var(--surface-light);"></div>
+                        <div id="bell-badge-count" style="display:none; position:absolute; top:-4px; right:-4px; min-width:16px; height:16px; background:var(--red); color:#fff; font-size:10px; font-weight:600; display:flex; align-items:center; justify-content:center; border-radius:0; animation:pulse 2s infinite; padding:0 4px;">0</div>
                     </div>
                 </div>
             </div>
@@ -1327,6 +1258,23 @@
                 </div>
             </div>
 
+            <!-- Money In Cards -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Money In</span>
+                    <span style="font-size:11px;color:var(--text-dim);">Monthly income breakdown</span>
+                </div>
+                <div style="padding:20px;">
+                    <p style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">
+                        <i class="fas fa-info-circle" style="color:var(--green);margin-right:4px;"></i>
+                        <strong style="color:var(--text);">Monthly Income</strong> = Salary + Mpesa In + Loans & Overdrafts + Refunds
+                    </p>
+                    <div class="budget-grid" id="money-in-container">
+                        <div style="color:var(--text-dim);">Loading…</div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Category Cards -->
             <div class="card">
                 <div class="card-header">
@@ -1476,7 +1424,18 @@
 
         <!-- ══════════════════ AI ANALYSIS ══════════════════ -->
         <div id="tab-ai" class="tab-content">
-            <!-- AI tab content is dynamically generated by ai_engine.js -->
+            <!-- Auditor -->
+            <div class="card" id="ai-auditor-card">
+                <div class="card-header" style="justify-content:space-between; align-items:center;">
+                    <span class="card-title"><i class="fas fa-shield-halved" style="color:var(--blue-light);margin-right:6px;"></i>Integrity & System Auditor</span>
+                    <button class="btn btn-outline" onclick="runSystemAudit()" style="font-size:11px; padding:4px 8px;" id="ai-audit-btn">
+                        <i class="fas fa-play"></i> Run Audit
+                    </button>
+                </div>
+                <div style="padding:16px;font-size:12px;color:var(--text-muted);" id="ai-auditor-log">
+                    <em>System auditor has not run yet this session. It will run automatically a few seconds after data loads, or click "Run Audit" to check now.</em>
+                </div>
+            </div>
         </div>
 
     </div><!-- /main-content -->
@@ -1629,6 +1588,15 @@
         // Close sidebar on mobile
         if (window.innerWidth <= 900) {
             document.getElementById('sidebar').classList.remove('open');
+        }
+    };
+
+    // ── Bell Click Handler (Consolidated) ──
+    window.handleBellClick = () => {
+        // Switch to AI tab for audit/anomaly review
+        const aiTab = document.getElementById('nav-ai');
+        if (aiTab) {
+            switchTab('tab-ai', aiTab);
         }
     };
 
@@ -2347,7 +2315,7 @@
 
     // Debounce helper so rapid edits don't fire a save request per keystroke/click
     let _saveDebounceTimer = null;
-    function scheduleSave(delayMs = 200) {
+    function scheduleSave(delayMs = 100) {
         clearTimeout(_saveDebounceTimer);
         _saveDebounceTimer = setTimeout(persistAppData, delayMs);
     }
@@ -2467,11 +2435,42 @@
     const getTotalPct = () => Object.values(budgetConfig).reduce((s, v) => s + (parseFloat(v.pct) || 0), 0);
 
     window.recalculateDistribution = () => {
-        const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
         const selectedMonth = document.getElementById('budget-month-select')?.value || '';
         const spentThisMonth = spentByMonthCache[selectedMonth] || {};
 
+        // Calculate income from Money In categories: Salary + Mpesa In + Loans & Overdrafts + Refunds
+        const catsByMonth = (appData.combined_summary.categories_in_by_month || {})[selectedMonth] || {};
+        const incomeCats = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds'];
+        const calculatedIncome = incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
+
+        // Fall back to manual input if calculated income is 0
+        const manualIncome = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
+        const income = calculatedIncome > 0 ? calculatedIncome : manualIncome;
+
+        // Update the input field to show calculated income
+        const incomeInput = document.getElementById('monthly-income-input');
+        if (incomeInput && calculatedIncome > 0) {
+            incomeInput.value = calculatedIncome;
+        }
+
         if (typeof renderLedgerHistory === 'function') renderLedgerHistory();
+
+        // Render Money In cards
+        const moneyInContainer = document.getElementById('money-in-container');
+        if (moneyInContainer) {
+            const incomeCatsAll = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds', 'Savings Draw'];
+            moneyInContainer.innerHTML = '';
+            incomeCatsAll.forEach(cat => {
+                const amount = catsByMonth[cat] || 0;
+                const card = document.createElement('div');
+                card.className = 'budget-card';
+                card.innerHTML = `
+                    <div style="font-size:13px;font-weight:400;color:var(--text);margin-bottom:4px;">${cat}</div>
+                    <div style="font-size:16px;font-weight:500;font-family:'JetBrains Mono';color:var(--green);">KES ${formatMoney(amount)}</div>
+                `;
+                moneyInContainer.appendChild(card);
+            });
+        }
 
         const totalPct = getTotalPct();
         let totalAllocated = 0;
@@ -2897,6 +2896,7 @@ const initCategoryRules = (rawBudgets) => {
             total_in: 0, total_out: 0, net: 0,
             transaction_count: transactions.length,
             monthly: {}, categories_in: {}, categories_out: {},
+            categories_in_by_month: {},
             top_merchants: []
         };
         const merchants = {};
@@ -2905,6 +2905,12 @@ const initCategoryRules = (rawBudgets) => {
                 s.total_in = Math.round((s.total_in + tx.amount) * 100) / 100;
                 s.net = Math.round((s.net + tx.amount) * 100) / 100;
                 s.categories_in[tx.category] = Math.round(((s.categories_in[tx.category] || 0) + tx.amount) * 100) / 100;
+
+                // Track money_in by month for Money In cards
+                if (!s.categories_in_by_month) s.categories_in_by_month = {};
+                if (!s.categories_in_by_month[tx.month]) s.categories_in_by_month[tx.month] = {};
+                s.categories_in_by_month[tx.month][tx.category] =
+                    Math.round(((s.categories_in_by_month[tx.month][tx.category] || 0) + tx.amount) * 100) / 100;
             } else if (tx.flow === 'money_out') {
                 s.total_out = Math.round((s.total_out + tx.amount) * 100) / 100;
                 s.net = Math.round((s.net - tx.amount) * 100) / 100;
@@ -2917,6 +2923,26 @@ const initCategoryRules = (rawBudgets) => {
         });
         s.top_merchants = Object.entries(merchants).map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount).slice(0, 10);
         return s;
+    };
+
+    function getMonthlyIncome(month) {
+        const catsByMonth = (appData.combined_summary.categories_in_by_month || {})[month] || {};
+        const incomeCats = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds'];
+        return incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
+    }
+
+    const MONEY_IN_CATEGORIES = new Set(['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds', 'Savings Draw']);
+    const LOAN_REPAYMENT_CATEGORY = 'Loan Repayment';
+
+    function assertValidMoneyInClassification(tx, newCategory) {
+        const isMoneyInCategory = MONEY_IN_CATEGORIES.has(newCategory);
+        const isMoneyInFlow = tx.flow === 'money_in';
+        if (isMoneyInCategory !== isMoneyInFlow) {
+            throw new Error(
+                `Classification rejected: cannot assign "${newCategory}" (a Money In category: ${isMoneyInCategory}) ` +
+                `to a transaction with flow="${tx.flow}". Money In categories require flow="money_in" and vice versa.`
+            );
+        }
     };
 
     const updateKPIs = (s) => {
@@ -2960,7 +2986,7 @@ const initCategoryRules = (rawBudgets) => {
     // ══════════════════════
     // MAIN INIT
     // ══════════════════════
-    const loadData = async () => {
+    window.loadData = async () => {
         try {
             const [dataRes, budgetsRes] = await Promise.all([
                 fetch('data.json'),
@@ -3177,6 +3203,11 @@ const initCategoryRules = (rawBudgets) => {
         const set = new Set(Object.keys(budgetConfig));
         set.add('Other'); set.add('Food & Shopping'); set.add('Internet'); set.add('Entertainment');
         set.add('Family & Friends'); set.add('Transportation'); set.add('Health');
+        // Add Money In categories
+        set.add('Salary'); set.add('Mpesa In'); set.add('Loans and Overdrafts');
+        set.add('Refunds'); set.add('Savings Draw');
+        // Add Loan Repayment category (money_out)
+        set.add('Loan Repayment');
         return Array.from(set).sort();
     }
 
@@ -3223,6 +3254,15 @@ const initCategoryRules = (rawBudgets) => {
 
         const tx = appData.all_transactions.find(t => t.id === id);
         if (tx) {
+            // Enforce Money In classification gate
+            try {
+                assertValidMoneyInClassification(tx, newCat);
+            } catch (e) {
+                showToast(e.message, 'error');
+                sel.value = tx.category; // revert selection
+                return;
+            }
+
             tx.category = newCat;
             tx.needs_review = false;
             tx.category_locked = true;  // Mark as user-classified to prevent retroactive override
@@ -3291,6 +3331,15 @@ const initCategoryRules = (rawBudgets) => {
         const oldCat = tx.category;
         if (oldCat === newCat) return;
 
+        // Enforce Money In classification gate
+        try {
+            assertValidMoneyInClassification(tx, newCat);
+        } catch (e) {
+            showToast(e.message, 'error');
+            selectEl.value = oldCat; // revert selection
+            return;
+        }
+
         tx.category = newCat;
         tx.needs_review = false; // user has explicitly classified it
         tx.category_locked = true; // Mark as user-classified to prevent retroactive override
@@ -3318,9 +3367,43 @@ const initCategoryRules = (rawBudgets) => {
             }
         }
 
-        recalculateAll();   // updates Budget Cards, Analytics, charts immediately
-        scheduleSave();      // persists to data.json (debounced)
-        showToast(`Recategorized to ${newCat}`, 'success');
+        recalculateAll();
+        scheduleSave();
+    };
+
+    window.editMoneyInCategory = (selectEl) => {
+        const txId = selectEl.dataset.id;
+        const newCat = selectEl.value;
+        const tx = appData.all_transactions.find(t => t.id === txId);
+        if (!tx) return;
+
+        assertValidMoneyInClassification(tx, newCat);  // the +/- gate from above
+
+        tx.category = newCat;
+        tx.needs_review = false;
+        tx.category_locked = true;
+
+        if (originalAppData) {
+            const origTx = originalAppData.all_transactions.find(t => t.id === txId);
+            if (origTx) {
+                origTx.category = newCat;
+                origTx.needs_review = false;
+                origTx.category_locked = true;
+            }
+        }
+
+        // Auto-learn this counterparty for future classification (same behavior as clarify panel)
+        const cpty = (tx.counterparty || '').toLowerCase().trim();
+        if (cpty && cpty.length > 2) {
+            if (!categoryRules[newCat]) categoryRules[newCat] = [];
+            if (!categoryRules[newCat].includes(cpty)) {
+                categoryRules[newCat].push(cpty);
+                if (typeof renderRulesList === 'function') renderRulesList();
+            }
+        }
+
+        recalculateAll();
+        scheduleSave();
     };
 
     window.addManualTransaction = () => {
