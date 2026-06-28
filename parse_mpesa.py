@@ -12,6 +12,79 @@ import shutil
 import tempfile
 import hashlib
 
+# ── Work-directory resolution ─────────────────────────────────────────────────
+# When running as a PyInstaller .exe, __file__ points inside the temporary
+# extraction folder.  The user's working directory (where data.json / resources/
+# should live) is always the *current working directory* set by the launcher.
+WORK_DIR = os.getcwd()
+
+def set_work_dir(path: str):
+    """Allow server.py to point the parser at the correct working directory."""
+    global WORK_DIR
+    WORK_DIR = path
+    os.chdir(path)
+
+# ── PDF Password pool helpers ─────────────────────────────────────────────────
+PASSWORDS_FILE = None   # resolved lazily so WORK_DIR is already set
+
+def _passwords_path() -> str:
+    p = os.path.join(WORK_DIR, 'resources', 'passwords.json')
+    return p
+
+def load_pdf_passwords() -> list:
+    """Return list of known passwords (may be empty).  Always includes ''."""
+    path = _passwords_path()
+    if os.path.exists(path):
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            pwds = data.get('passwords', [])
+            if '' not in pwds:
+                pwds.insert(0, '')
+            return pwds
+        except Exception:
+            pass
+    return ['']
+
+def save_pdf_password(password: str):
+    """Persist a newly discovered password to passwords.json."""
+    if not password:
+        return
+    path = _passwords_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    existing = load_pdf_passwords()
+    if password not in existing:
+        existing.append(password)
+    # Filter out empty string before saving
+    to_save = [p for p in existing if p]
+    try:
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'passwords': to_save}, f, indent=2)
+    except Exception as e:
+        print(f"[WARN] Could not save password: {e}")
+
+def try_open_pdf(pdf_path: str):
+    """
+    Attempt to open a PDF with every known password.
+    Returns (pdf_context_manager, password_used) or raises if none work.
+    Raises pdfplumber.pdfminer.pdfdocument.PDFPasswordIncorrect if all fail.
+    """
+    passwords = load_pdf_passwords()
+    last_err = None
+    for pwd in passwords:
+        try:
+            pdf = pdfplumber.open(pdf_path, password=pwd)
+            # Try reading page count to confirm it opened successfully
+            _ = pdf.pages
+            return pdf, pwd
+        except Exception as e:
+            last_err = e
+            try:
+                pdf.close()
+            except Exception:
+                pass
+    raise last_err
+
 def load_env():
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
     if os.path.exists(env_path):
@@ -218,9 +291,10 @@ def parse_pdf(pdf_path):
     """Extract all transactions from a single PDF file."""
     transactions = []
     idx_receipt = idx_time = idx_details = idx_status = idx_paid_in = idx_withdrawn = idx_balance = None
-    
+
     try:
-        with pdfplumber.open(pdf_path, password='') as pdf:
+        pdf_obj, _pwd_used = try_open_pdf(pdf_path)
+        with pdf_obj as pdf:
             for page in pdf.pages:
                 tables = page.extract_tables()
                 for table in tables:
@@ -487,7 +561,8 @@ def parse_with_llm(pdf_path):
     print(f"        -> Fallback to AI Parser for {pdf_path}")
     text_content = ""
     try:
-        with pdfplumber.open(pdf_path, password='') as pdf:
+        pdf_obj, _pwd_used = try_open_pdf(pdf_path)
+        with pdf_obj as pdf:
             for page in pdf.pages:
                 t = page.extract_text()
                 if t: text_content += t + "\n"
@@ -612,22 +687,26 @@ TEXT:
         print(f"        -> AI Parsing failed: {e}")
         return []
 
-def main():
+def main(work_dir: str = None):
     import glob
+
+    # Allow the caller (server.py) to set the working directory explicitly
+    if work_dir:
+        set_work_dir(work_dir)
 
     # Load user-defined category rules from budgets.json
     load_user_rules()
 
     # Check both 'resources' folder and current directory for PDFs
-    pdfs = glob.glob(os.path.join('resources', '*.pdf'))
+    pdfs = glob.glob(os.path.join(WORK_DIR, 'resources', '*.pdf'))
     if not pdfs:
-        pdfs = glob.glob('*.pdf')
-        
+        pdfs = glob.glob(os.path.join(WORK_DIR, '*.pdf'))
+
     if not pdfs:
         print("[SKIP] No PDFs found in the current folder or 'resources' folder.")
-        sys.exit(0)
-    
-    data_json_path = 'data.json'
+        return  # Return instead of sys.exit so server.py can continue running
+
+    data_json_path = os.path.join(WORK_DIR, 'data.json')
     existing_data = None
     
     if os.path.exists(data_json_path):
