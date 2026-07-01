@@ -48,7 +48,8 @@ STRUCTURE YOUR RESPONSE with these exact HTML comment markers so the app can par
         const calculatedIncome = incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
 
         // Fall back to manual input if calculated income is 0
-        let manualVal = parseFloat(document.getElementById('monthly-income-input')?.value);
+        // (strip thousands separators — the field is now a formatted text input)
+        let manualVal = parseFloat((document.getElementById('monthly-income-input')?.value || '').replace(/,/g, ''));
         if (isNaN(manualVal)) manualVal = 0;
         if (manualVal < 0) manualVal = 0;
         if (manualVal > 10000000) manualVal = 10000000;
@@ -897,22 +898,30 @@ MONEY IN BREAKDOWN:
         setTimeout(() => { win.focus(); win.print(); }, 800);
     };
 
-    // Patch switchTab to init AI tab on open
+    // Patch switchTab to init AI tab on open.
+    // AI Insights is now relocated inside the Analytics tab (#tab-ai is a plain
+    // nested div there, no longer its own top-level switchable tab), so this
+    // fires when Analytics opens rather than a dedicated 'tab-ai'.
     const _origSwitchTab = window.switchTab;
     window.switchTab = function (tabId, navEl) {
         if (typeof _origSwitchTab === 'function') _origSwitchTab(tabId, navEl);
-        if (tabId === 'tab-ai') setTimeout(window.initAITab, 0);
+        if (tabId === 'tab-analytics') setTimeout(window.initAITab, 0);
     };
 
-    if (document.getElementById('tab-ai')?.classList?.contains('active')) {
+    if (document.getElementById('tab-analytics')?.classList?.contains('active')) {
         window.initAITab();
     }
 
     document.getElementById('monthly-income-input')?.addEventListener('blur', (e) => {
-        let val = parseFloat(e.target.value);
+        let val = parseFloat((e.target.value || '').replace(/,/g, ''));
         if (isNaN(val)) return; // Allow empty input
-        if (val < 0) e.target.value = 0; // Floor at 0 instead of 1000
-        if (val > 10000000) e.target.value = 10000000;
+        if (val < 0) val = 0;
+        if (val > 10000000) val = 10000000;
+        // Re-format with thousands separators (defined in index.html)
+        if (typeof window.formatIncomeInput === 'function') {
+            e.target.value = String(val);
+            window.formatIncomeInput();
+        }
     });
 
     // --- SYSTEM AUDITOR ---

@@ -63,12 +63,25 @@ def save_pdf_password(password: str):
     except Exception as e:
         print(f"[WARN] Could not save password: {e}")
 
+class PDFLockedError(Exception):
+    """Raised when a PDF could not be opened with any known password.
+
+    Distinct from generic parse failures (corruption, unexpected layout) so
+    callers can skip-and-retry-later instead of silently treating a locked
+    file as 'successfully parsed with 0 transactions' (which used to mark it
+    done forever in parsed_files and permanently drop its data).
+    """
+    pass
+
 def try_open_pdf(pdf_path: str):
     """
     Attempt to open a PDF with every known password.
     Returns (pdf_context_manager, password_used) or raises if none work.
-    Raises pdfplumber.pdfminer.pdfdocument.PDFPasswordIncorrect if all fail.
+    Raises PDFLockedError specifically when the failure is a wrong/missing
+    password (so the caller can distinguish "needs a password" from other
+    corruption); re-raises the original error otherwise.
     """
+    from pdfminer.pdfdocument import PDFPasswordIncorrect
     passwords = load_pdf_passwords()
     last_err = None
     for pwd in passwords:
@@ -83,7 +96,54 @@ def try_open_pdf(pdf_path: str):
                 pdf.close()
             except Exception:
                 pass
+    # pdfplumber wraps the underlying pdfminer error in its own
+    # PdfminerException(original_error) rather than letting it propagate
+    # directly, so check both the exception itself and its wrapped cause.
+    is_password_error = isinstance(last_err, PDFPasswordIncorrect) or (
+        last_err is not None and last_err.args
+        and isinstance(last_err.args[0], PDFPasswordIncorrect)
+    )
+    if is_password_error:
+        raise PDFLockedError(str(last_err))
     raise last_err
+
+def _atomic_write_json(data, path):
+    """
+    Write `data` to `path` as JSON atomically, with retries.
+
+    OneDrive sync and antivirus scanners briefly lock files (especially the
+    13 MB data.json), making os.replace raise PermissionError. We retry a few
+    times, then fall back to shutil.move, and always clean up the temp file so
+    we never leave data_tmp_*.json litter behind.
+    """
+    import time as _time
+    dir_of = os.path.dirname(os.path.abspath(path))
+    fd, tmp_path = tempfile.mkstemp(dir=dir_of, prefix='data_tmp_', suffix='.json')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            # Compact (no indent) — roughly halves data.json size and write/parse
+            # time vs the old indent=2. It's a machine-read data file, not meant
+            # for hand-editing.
+            json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
+        last_err = None
+        for attempt in range(4):
+            try:
+                os.replace(tmp_path, path)   # atomic when it succeeds
+                return
+            except PermissionError as e:
+                last_err = e
+                _time.sleep(0.25 * (attempt + 1))
+        # Last resort: overwrite contents in place (handles a held rename lock)
+        try:
+            shutil.copyfile(tmp_path, path)
+        except Exception:
+            raise last_err if last_err else RuntimeError("atomic write failed")
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 def load_env():
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
@@ -180,6 +240,34 @@ def classify_money_out_mshwari(txn: dict):
         if 'deposit' in det:
             return 'Savings'
     return None
+
+def classify_transaction(t: dict) -> tuple:
+    """
+    Single source of truth for "what category + needs_review should this
+    transaction have", given its flow/details/counterparty. Used by both
+    parse_pdf() at parse time and reclassify_existing() so the two paths can
+    never drift apart again (the prior drift caused a class of bugs: money_in
+    rows being routed through money_out category logic on every reclassify,
+    and hardcoded needs_review string lists going stale vs. the real category
+    spellings). Returns (category, needs_review).
+    """
+    flow = t.get('flow')
+    details = t.get('details') or ''
+    if flow == 'money_in':
+        category = classify_money_in(t)
+        if category is None:
+            return 'Income', True   # unmatched -- route to verify queue
+        return category, False
+
+    mshwari_cat = classify_money_out_mshwari(t)
+    if mshwari_cat:
+        return mshwari_cat, False
+
+    category = categorize_transaction(details, 'money_out')
+    needs_review = category in (
+        'Other', 'Pay Bill', 'Food & Shopping', 'Customer Transfer', 'Transfer and Payment Charges'
+    )
+    return category, needs_review
 
 # ── User-configurable category rules (loaded once at startup) ──────────
 _USER_RULES: dict[str, list[str]] = {}
@@ -287,6 +375,24 @@ def extract_counterparty(details):
     # Last resort: return first 60 chars of cleaned details
     return details_clean[:60]
 
+def read_statement_totals(pdf_path):
+    """
+    Read the M-PESA statement's own printed SUMMARY 'TOTAL: <in> <out>' line
+    from page 1. Returns (stated_in, stated_out) floats, or None if not found.
+    Used as an independent ground-truth check that the parser captured every
+    transaction (the parsed sums must equal these to the cent).
+    """
+    try:
+        pdf_obj, _pwd = try_open_pdf(pdf_path)
+        with pdf_obj as pdf:
+            text = pdf.pages[0].extract_text() or ''
+    except Exception:
+        return None
+    m = re.search(r'TOTAL:\s*([\d,]+\.\d{2})\s+([\d,]+\.\d{2})', text)
+    if not m:
+        return None
+    return parse_amount(m.group(1)), parse_amount(m.group(2))
+
 def parse_pdf(pdf_path):
     """Extract all transactions from a single PDF file."""
     transactions = []
@@ -371,31 +477,14 @@ def parse_pdf(pdf_path):
 
                         counterpart = extract_counterparty(details)
 
-                        # Apply Money In classifier for money_in transactions
-                        if flow == 'money_in':
-                            category = classify_money_in({
-                                'counterparty': counterpart,
-                                'details': details,
-                                'flow': flow
-                            })
-                            if category is None:
-                                # Unmatched money_in transactions go to verify queue
-                                category = 'Income'
-                                needs_review = True
-                            else:
-                                needs_review = False
-                        else:
-                            # For money_out, check M-Shwari patterns first
-                            mshwari_cat = classify_money_out_mshwari({
-                                'details': details
-                            })
-                            if mshwari_cat:
-                                category = mshwari_cat
-                                needs_review = False
-                            else:
-                                category = categorize_transaction(details, flow)
-                                # Flag ambiguous transactions for user review
-                                needs_review = category in ('Other', 'Pay Bill', 'Food & Shopping', 'Customer Transfer', 'Transfer and Payment Charges')
+                        # Single source of truth for category + needs_review,
+                        # shared with reclassify_existing() so the two paths
+                        # can never drift apart again.
+                        category, needs_review = classify_transaction({
+                            'counterparty': counterpart,
+                            'details': details,
+                            'flow': flow,
+                        })
                         
                         # Normalize multi-line text
                         details_clean = ' '.join(details.split())
@@ -423,6 +512,12 @@ def parse_pdf(pdf_path):
                             'balance':      parse_amount(balance),
                             'needs_review': needs_review,
                         })
+    except PDFLockedError:
+        # Let this propagate — the caller (main()) must treat "needs a
+        # password" differently from a generic parse failure: it must NOT be
+        # recorded in parsed_files (which would mark it done forever and
+        # silently drop the statement's data).
+        raise
     except Exception as e:
         print(f"        -> [WARNING] pdfplumber error encountered: {e}")
         if not transactions:
@@ -511,12 +606,15 @@ def reclassify_existing(data_json_path: str = 'data.json') -> dict:
         # never silently override a human decision with a rule-based guess.
         if t.get('category_locked') or t.get('source') == 'manual':
             continue
-        new_cat = categorize_transaction(t.get('details', ''))
-        if new_cat != t.get('category'):
+        # classify_transaction() branches on t['flow'] exactly like parse_pdf()
+        # does (money_in via classify_money_in, money_out via mshwari then
+        # categorize_transaction) — previously this called categorize_transaction()
+        # directly with no flow argument, which silently routed every money_in
+        # row (Salary, Mpesa In, Refunds, ...) through money_out category logic.
+        new_cat, new_needs_review = classify_transaction(t)
+        if new_cat != t.get('category') or new_needs_review != t.get('needs_review'):
             t['category'] = new_cat
-            t['needs_review'] = new_cat in (
-                'Other', 'Pay Bill', 'Food and Shopping', 'Customer Transfer', 'Transfer and Payment Charges'
-            )
+            t['needs_review'] = new_needs_review
             updated += 1
 
     # Mirror the same reclassification into the per-account transaction lists
@@ -525,26 +623,16 @@ def reclassify_existing(data_json_path: str = 'data.json') -> dict:
         for t in acct.get('transactions', []):
             if t.get('category_locked') or t.get('source') == 'manual':
                 continue
-            t['category'] = categorize_transaction(t.get('details', ''))
+            new_cat, new_needs_review = classify_transaction(t)
+            t['category'] = new_cat
+            t['needs_review'] = new_needs_review
         acct['summary'] = build_summary(acct.get('transactions', []))
 
     data['combined_summary'] = build_summary(all_tx)
     data['generated_at'] = datetime.now().isoformat()
 
-    # Atomic write — same pattern used elsewhere in this file
-    dir_of_data = os.path.dirname(os.path.abspath(data_json_path))
-    fd, tmp_path = tempfile.mkstemp(dir=dir_of_data, prefix='data_tmp_', suffix='.json')
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-        try:
-            os.replace(tmp_path, data_json_path)
-        except PermissionError:
-            shutil.move(tmp_path, data_json_path)
-    except Exception:
-        if os.path.exists(tmp_path):
-            os.unlink(tmp_path)
-        raise
+    # Atomic write — shared helper handles retries + temp cleanup
+    _atomic_write_json(data, data_json_path)
 
     return {'updated': updated, 'unchanged': len(all_tx) - updated, 'total': len(all_tx)}
 
@@ -642,31 +730,17 @@ TEXT:
             counterpart = str(row.get("counterparty", ""))
             details = str(row.get("details", ""))
 
-            # Apply Money In classifier for money_in transactions
-            if flow == 'money_in':
-                cat = classify_money_in({
-                    'counterparty': counterpart,
-                    'details': details,
-                    'flow': flow
-                })
-                if cat is None:
-                    # Unmatched money_in transactions go to verify queue
-                    cat = 'Income'
-                    needs_review = True
-                else:
-                    needs_review = False
-            else:
-                # For money_out, check M-Shwari patterns first
-                mshwari_cat = classify_money_out_mshwari({
-                    'details': details
-                })
-                if mshwari_cat:
-                    cat = mshwari_cat
-                    needs_review = False
-                else:
-                    cat = categorize_transaction(details, flow)
-                    # Flag ambiguous transactions for user review
-                    needs_review = cat in ('Other', 'Pay Bill', 'Food & Shopping', 'Customer Transfer', 'Transfer Charge')
+            # Single source of truth, shared with parse_pdf() and
+            # reclassify_existing() (was previously a separately hand-maintained
+            # copy that drifted: it checked for the category string
+            # 'Transfer Charge', which the parser never actually produces —
+            # the real value is 'Transfer and Payment Charges' — so LLM-fallback
+            # transfer charges never got flagged for review).
+            cat, needs_review = classify_transaction({
+                'counterparty': counterpart,
+                'details': details,
+                'flow': flow,
+            })
 
             txns.append({
                 "id": make_transaction_id(rec, date_str, round(amt, 2), flow, len(txns)),
@@ -721,37 +795,92 @@ def main(work_dir: str = None):
             print(f"[WARN] Starting with empty history. Re-run parser on all PDFs to rebuild.")
             existing_data = None
         except OSError as e:
-            print(f"[ERROR] Cannot read data.json: {e}")
-            sys.exit(1)  # Don't proceed — something is wrong with the filesystem
+            # Don't sys.exit — when called from the server during an upload that
+            # would kill the worker thread and leave the request hanging. Raise so
+            # the caller can report a clean 500 instead.
+            raise RuntimeError(f"Cannot read data.json: {e}")
 
-    parsed_files = existing_data.get('parsed_files', {}) if existing_data else {}
-    
+    # Normalize the parse-cache keys to the PDF basename (case-insensitive).
+    # Historically keys were stored as a MIX of relative ('resources\\x.pdf') and
+    # absolute ('C:\\...\\resources\\x.pdf') paths, so the same file was re-parsed
+    # under two keys — appending thousands of duplicate rows on every run.
+    raw_parsed = existing_data.get('parsed_files', {}) if existing_data else {}
+    parsed_files = {}
+    for k, v in raw_parsed.items():
+        parsed_files[os.path.normcase(os.path.basename(k))] = v
+
     pdfs_to_parse = []
     for pdf in pdfs:
         try:
             st = os.stat(pdf)
             file_key = f"{st.st_size}_{st.st_mtime}"
-            if parsed_files.get(pdf) != file_key:
+            pdf_key = os.path.normcase(os.path.basename(pdf))
+            if parsed_files.get(pdf_key) != file_key:
                 pdfs_to_parse.append((pdf, file_key))
-        except:
+        except OSError:
             pass
-            
+
     if not pdfs_to_parse:
-        print("[SKIP] data.json is already up to date with your PDFs. Launching dashboard directly.")
-        sys.exit(0)
+        print("[SKIP] data.json is already up to date with your PDFs.")
+        return
 
     print(f"[START] Found {len(pdfs_to_parse)} NEW or updated PDFs to process. Parsing will take a moment...")
     
     all_transactions = existing_data.get('all_transactions', []) if existing_data else []
     accounts = existing_data.get('accounts', {}) if existing_data else {}
-    
+    # Per-file reconciliation results persist across runs so the UI can show a
+    # "statements verified complete" badge for every PDF ever parsed.
+    reconciliation = existing_data.get('reconciliation', {}) if existing_data else {}
+    # Files that are password-protected and no known password could open them.
+    # Persisted across runs (like reconciliation/parsed_files) so the frontend
+    # can keep showing "needs a password" until it's resolved.
+    locked_files = existing_data.get('locked_files', {}) if existing_data else {}
+
     for pdf_path, file_key in pdfs_to_parse:
         print(f"[PARSE] {pdf_path}...")
-        txns = parse_pdf(pdf_path)
-        if len(txns) == 0:
-            txns = parse_with_llm(pdf_path)
+        base = os.path.basename(pdf_path)
+        try:
+            txns = parse_pdf(pdf_path)
+            if len(txns) == 0:
+                txns = parse_with_llm(pdf_path)
+        except PDFLockedError:
+            # Do NOT add to parsed_files — leaving it out means every future
+            # run/upload retries this file against the (possibly now larger)
+            # password pool instead of silently treating "0 rows" as success
+            # and losing the statement's data forever.
+            print(f"        -> [LOCKED] {base} is password-protected — no known password worked. "
+                  f"It will be retried automatically once a working password is known.")
+            locked_files[os.path.normcase(base)] = {
+                'file': base, 'reason': 'password_protected',
+            }
+            continue
+        except Exception as e:
+            print(f"        -> [ERROR] Unexpected failure parsing {base}: {e} — skipping this file.")
+            continue
+        # Parsed successfully (possibly via a password we didn't have before) —
+        # clear any stale locked-file flag for this PDF.
+        locked_files.pop(os.path.normcase(base), None)
         print(f"        -> {len(txns)} transactions extracted")
-        
+
+        # ── Reconciliation self-check: parsed sums vs the statement's own TOTAL ──
+        p_in  = round(sum(t['amount'] for t in txns if t['flow'] == 'money_in'), 2)
+        p_out = round(sum(t['amount'] for t in txns if t['flow'] == 'money_out'), 2)
+        rec = {'file': base, 'parsed_in': p_in, 'parsed_out': p_out, 'count': len(txns)}
+        stated = read_statement_totals(pdf_path)
+        if stated:
+            s_in, s_out = round(stated[0], 2), round(stated[1], 2)
+            ok = abs(p_in - s_in) < 1.0 and abs(p_out - s_out) < 1.0
+            rec.update({'stated_in': s_in, 'stated_out': s_out, 'ok': ok})
+            if ok:
+                print(f"        -> [RECONCILE] OK — IN {p_in:,.2f} / OUT {p_out:,.2f} matches statement TOTAL")
+            else:
+                print(f"        -> [RECONCILE MISMATCH] parsed IN {p_in:,.2f}/OUT {p_out:,.2f} "
+                      f"vs statement IN {s_in:,.2f}/OUT {s_out:,.2f} — some rows may be missing!")
+        else:
+            rec['ok'] = None
+            print(f"        -> [RECONCILE] no printed TOTAL found to verify against")
+        reconciliation[base] = rec
+
         # Use phone number from filename as account ID
         m = re.search(r'(2547\w+)', pdf_path)
         acct_id = m.group(1) if m else os.path.basename(pdf_path)[:20]
@@ -762,7 +891,7 @@ def main(work_dir: str = None):
         accounts[acct_id]['transactions'].extend(txns)
         # We will rebuild the summary for accounts below
         all_transactions.extend(txns)
-        parsed_files[pdf_path] = file_key
+        parsed_files[os.path.normcase(os.path.basename(pdf_path))] = file_key
     
     # Deduplicate by receipt number across all transactions
     seen = {}          # key → first occurrence index, for dedup logging
@@ -830,26 +959,17 @@ def main(work_dir: str = None):
         'accounts':           accounts,
         'combined_summary':   combined_summary,
         'all_transactions':   sorted(unique, key=lambda x: x['date'], reverse=True),
-        'parsed_files':       parsed_files
+        'parsed_files':       parsed_files,
+        'reconciliation':     reconciliation,
+        'locked_files':       locked_files,
     }
     
-    dir_of_data = os.path.dirname(os.path.abspath(data_json_path))
-    fd, tmp_path = tempfile.mkstemp(dir=dir_of_data, prefix='data_tmp_', suffix='.json')
     try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            json.dump(output, f, indent=2, ensure_ascii=False)
-        try:
-            os.replace(tmp_path, data_json_path)   # Atomic on POSIX; near-atomic on Windows
-        except PermissionError:
-            # OneDrive may lock the target file; fall back to shutil.move
-            shutil.move(tmp_path, data_json_path)
+        _atomic_write_json(output, data_json_path)
     except Exception as e:
-        # Clean up temp file if the rename failed
-        if os.path.exists(tmp_path):
-            os.unlink(tmp_path)
         print(f"[ERROR] Failed to write data.json: {e}")
         raise
-    
+
     print(f"\n[DONE] {data_json_path} written")
     print(f"       Total transactions (deduplicated): {len(unique)}")
     print(f"       Total Money In:  KES {combined_summary['total_in']:,.2f}")

@@ -4,3 +4,45 @@ __pycache__/
 parse_out.txt
 test_out.txt
 temp.js
+
+# Secrets — never commit API keys
+.env
+.env.*
+resources/passwords.json
+
+# User financial data — NEVER commit
+data.json
+data.json.gz
+data_tmp_*.json
+analytics.json
+budgets.json
+
+# Personal M-PESA statements
+resources/*.pdf
+
+# Build artifacts
+dist/
+build/
+*.spec
+*.exe
+
+# Node
+node_modules/
+package-lock.json
+
+# IDE / editor
+.claude/
+.vscode/
+*.swp
+*.swo
+
+# Archives & old files
+*.zip
+OLD JSONS/
+temp_fixes/
+fixes.zip
+
+# Misc
+out.html
+script_check.js
+test.js

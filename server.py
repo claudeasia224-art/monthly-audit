@@ -46,6 +46,115 @@ def run_parse():
 def run_analytics():
     analytics_mod.main(work_dir=WORK_DIR)
 
+# ── Periodic cleanup of app-generated litter ──────────────────────────────────
+# Deliberately narrow scope: only files THIS app creates as transient byproducts
+# (orphaned atomic-write temp files, growing corrupted-data backups). Never
+# touches data.json, budgets.json, analytics.json, resources/*.pdf, or
+# resources/passwords.json — those are hard-excluded by construction below
+# (the glob patterns can only ever match data_tmp_*.json / *.bak).
+_PROTECTED_NAMES = {'data.json', 'budgets.json', 'analytics.json'}
+
+def cleanup_workdir(work_dir: str) -> dict:
+    import glob as _glob
+    now = time.time()
+    removed = {'temp_files': [], 'backups': []}
+
+    # Orphaned atomic-write temp files older than 1 hour. Normal ones are
+    # replaced within milliseconds by _atomic_write_json; anything still
+    # sitting around this long is a leftover from an interrupted write.
+    for path in _glob.glob(os.path.join(work_dir, 'data_tmp_*.json')):
+        name = os.path.basename(path)
+        if name in _PROTECTED_NAMES:
+            continue
+        try:
+            age = now - os.path.getmtime(path)
+            if age > 3600:
+                os.unlink(path)
+                removed['temp_files'].append(name)
+        except OSError:
+            pass
+
+    # *.bak backups (e.g. data.json.bak written when a corrupted data.json is
+    # detected) older than 30 days — but always keep the single most recent one
+    # regardless of age, in case it's the only recovery point available.
+    bak_paths = [p for p in _glob.glob(os.path.join(work_dir, '*.bak'))
+                 if os.path.basename(p) not in _PROTECTED_NAMES]
+    bak_paths.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+    for path in bak_paths[1:]:  # skip the newest
+        name = os.path.basename(path)
+        try:
+            age = now - os.path.getmtime(path)
+            if age > 30 * 86400:
+                os.unlink(path)
+                removed['backups'].append(name)
+        except OSError:
+            pass
+
+    if removed['temp_files'] or removed['backups']:
+        print(f"[CLEANUP] Removed {len(removed['temp_files'])} orphaned temp file(s), "
+              f"{len(removed['backups'])} old backup(s): "
+              f"{removed['temp_files'] + removed['backups']}")
+    return removed
+
+# ── AI financial-advisor context ──────────────────────────────────────────────
+ADVISOR_SYSTEM = (
+    "You are a sharp, candid personal financial advisor for a Kenyan user whose "
+    "money runs through M-PESA (currency is KES). You are given the user's own "
+    "computed spending analytics below. Advise based on the actual TRENDS in that "
+    "data, not generic tips. Be specific and numeric — cite exact KES figures and "
+    "month-over-month changes. Prioritise: (1) what changed and why it matters, "
+    "(2) the 2-3 highest-impact actions, each with a concrete KES target, (3) risks "
+    "or leaks (fees, Fuliza/overdraft reliance, categories drifting over budget). "
+    "Be direct about overspending; do not flatter. Keep it scannable."
+)
+
+def build_advisor_context() -> str:
+    """Assemble a compact JSON-ish trend context from analytics.json + budgets.json
+    to ground the AI advisor in the user's real numbers (kept small on purpose)."""
+    import json as _json
+    ctx = {}
+    try:
+        with open(os.path.join(WORK_DIR, 'analytics.json'), 'r', encoding='utf-8') as f:
+            a = _json.load(f)
+        latest = a.get('latest_month')
+        monthly = a.get('monthly', {})
+        # last up to 6 months of in/out/net + top categories
+        months = sorted(monthly.keys())[-6:]
+        ctx['recent_months'] = {
+            m: {
+                'in': monthly[m].get('in'), 'out': monthly[m].get('out'),
+                'net': monthly[m].get('net'),
+                'top_spend': dict(list((monthly[m].get('categories_out') or {}).items())[:6]),
+            } for m in months
+        }
+        ctx['latest_month'] = latest
+        # most recent month-over-month category deltas
+        mom = a.get('mom_pairs', [])
+        if mom:
+            last = mom[-1]
+            ctx['latest_mom'] = {
+                'prev_month': last.get('prev_month'), 'curr_month': last.get('curr_month'),
+                'out_delta': last.get('out_delta'), 'in_delta': last.get('in_delta'),
+                'net_delta': last.get('net_delta'),
+                'category_changes': {
+                    k: {'prev': v.get('prev'), 'curr': v.get('curr'), 'delta': v.get('delta')}
+                    for k, v in list((last.get('categories') or {}).items())[:10]
+                },
+            }
+        if latest:
+            ctx['recommendations'] = (a.get('per_month_recs', {}) or {}).get(latest, [])
+            ctx['improvement_plan'] = (a.get('per_month_plans', {}) or {}).get(latest, [])
+    except Exception:
+        pass
+    try:
+        with open(os.path.join(WORK_DIR, 'budgets.json'), 'r', encoding='utf-8') as f:
+            b = _json.load(f)
+        ctx['budget_allocations'] = b.get('categories', {})
+        ctx['monthly_income_config'] = b.get('monthly_income', 0)
+    except Exception:
+        pass
+    return "\n\nUSER FINANCIAL DATA (their real computed analytics):\n" + _json.dumps(ctx, ensure_ascii=False)
+
 # ── .env loader ───────────────────────────────────────────────────────────────
 def load_env():
     # Try the work dir first, then the assets dir (for dev mode)
@@ -76,7 +185,7 @@ def _is_rate_limited(client_ip: str) -> bool:
     hits.append(now)
     return False
 
-PORT = 8000
+PORT = int(os.environ.get('PORT', 8000))
 
 class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
     """
@@ -91,9 +200,15 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
-        if self.path.split('?', 1)[0].endswith('.json'):
+        # No-cache for data files AND the app shell (index.html / ai_engine.js /
+        # any served asset). Previously only *.json was no-cached, so browsers
+        # served a stale index.html/ai_engine.js after edits until a hard refresh
+        # — which made shipped changes appear "missing".
+        clean = self.path.split('?', 1)[0]
+        if clean.endswith(('.json', '.html', '.js', '.css', '.svg')) or clean == '/':
             self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate')
             self.send_header('Pragma', 'no-cache')
+            self.send_header('Expires', '0')
         super().end_headers()
 
     def do_GET(self):
@@ -193,37 +308,94 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 return
 
+            post_data = self.rfile.read(content_length)
             try:
-                post_data = self.rfile.read(content_length)
                 payload = json.loads(post_data.decode('utf-8'))
-                
-                api_key = os.environ.get('GROQ_API_KEY')
-                if not api_key:
-                    self.send_response(500)
-                    self.send_header('Content-Type', 'application/json')
-                    self.end_headers()
-                    self.wfile.write(json.dumps({"error": "GROQ_API_KEY not configured on server"}).encode())
+            except json.JSONDecodeError:
+                self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"error": "Invalid JSON"}).encode()); return
+
+            is_stream = payload.get('stream', False)
+            anthropic_key = os.environ.get('ANTHROPIC_API_KEY')
+
+            # ── Preferred path: Claude (Anthropic) ────────────────────────────
+            if anthropic_key:
+                try:
+                    import anthropic
+                    client = anthropic.Anthropic(api_key=anthropic_key)
+                    msgs = payload.get('messages', [])
+                    # Extract the caller's system prompt; drop temperature (Opus 4.8 rejects it).
+                    sys_parts = [m.get('content', '') for m in msgs if m.get('role') == 'system']
+                    system = "\n\n".join([ADVISOR_SYSTEM] + sys_parts) + build_advisor_context()
+                    claude_msgs = [
+                        {"role": m["role"], "content": m["content"]}
+                        for m in msgs if m.get('role') in ('user', 'assistant') and m.get('content')
+                    ]
+                    if not claude_msgs:
+                        claude_msgs = [{"role": "user", "content": "Analyze my finances."}]
+                    # Room for adaptive thinking + answer; stream to avoid timeouts.
+                    max_tokens = max(4000, min(int(payload.get('max_tokens', 2000)) * 2, 8000))
+
+                    if is_stream:
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'text/event-stream')
+                        self.send_header('Cache-Control', 'no-cache')
+                        self.send_header('Connection', 'keep-alive')
+                        self.end_headers()
+                        with client.messages.stream(
+                            model="claude-opus-4-8", max_tokens=max_tokens,
+                            system=system, messages=claude_msgs,
+                            thinking={"type": "adaptive"},
+                        ) as stream:
+                            for text in stream.text_stream:
+                                # Re-emit as OpenAI-style SSE so the existing frontend parser works.
+                                chunk = {"choices": [{"delta": {"content": text}}]}
+                                self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode('utf-8'))
+                                self.wfile.flush()
+                        self.wfile.write(b"data: [DONE]\n\n")
+                        self.wfile.flush()
+                    else:
+                        resp = client.messages.create(
+                            model="claude-opus-4-8", max_tokens=max_tokens,
+                            system=system, messages=claude_msgs,
+                        )
+                        text = "".join(b.text for b in resp.content if b.type == "text")
+                        out = {"choices": [{"message": {"content": text}}]}
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'application/json')
+                        self.end_headers()
+                        self.wfile.write(json.dumps(out).encode('utf-8'))
+                    return
+                except BaseException as e:
+                    print(f"[ERROR] /api/chat Claude call failed: {e}")
+                    try:
+                        if is_stream:
+                            # If we already started streaming, just end; otherwise send an error frame.
+                            err = {"choices": [{"delta": {"content": f"\n\n[AI error: {e}]"}}]}
+                            self.wfile.write(f"data: {json.dumps(err)}\n\n".encode('utf-8'))
+                            self.wfile.write(b"data: [DONE]\n\n"); self.wfile.flush()
+                        else:
+                            self.send_response(500); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                            self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
+                    except Exception:
+                        pass
                     return
 
-                headers = {
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json"
-                }
-                
-                is_stream = payload.get('stream', False)
-                
+            # ── Fallback path: Groq (only if no Anthropic key) ────────────────
+            groq_key = os.environ.get('GROQ_API_KEY')
+            if not groq_key:
+                self.send_response(500); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"error": "No AI key configured. Add ANTHROPIC_API_KEY to .env."}).encode())
+                return
+            try:
+                headers = {"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"}
                 response = requests.post(
                     "https://api.groq.com/openai/v1/chat/completions",
-                    headers=headers,
-                    json=payload,
-                    stream=is_stream
-                )
-                
+                    headers=headers, json=payload, stream=is_stream)
                 self.send_response(response.status_code)
                 for k, v in response.headers.items():
                     if k.lower() not in ('transfer-encoding', 'content-length', 'connection', 'content-encoding'):
                         self.send_header(k, v)
-                
                 if is_stream:
                     self.send_header('Content-Type', 'text/event-stream')
                     self.send_header('Cache-Control', 'no-cache')
@@ -231,14 +403,13 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self.end_headers()
                     for chunk in response.iter_content(chunk_size=None):
                         if chunk:
-                            self.wfile.write(chunk)
-                            self.wfile.flush()
+                            self.wfile.write(chunk); self.wfile.flush()
                 else:
                     self.send_header('Content-Type', 'application/json')
                     self.end_headers()
                     self.wfile.write(response.content)
             except Exception as e:
-                print(f"[ERROR] /api/chat proxy failed: {e}")
+                print(f"[ERROR] /api/chat Groq proxy failed: {e}")
                 pass
 
         elif self.path == '/api/budgets':
@@ -385,12 +556,18 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({"status": "success"}).encode('utf-8'))
-            except Exception as e:
+            except BaseException as e:
+                # BaseException (not just Exception) so a stray SystemExit/KeyboardInterrupt
+                # from a bundled module can never kill the worker thread mid-request and
+                # leave the upload hanging with no response.
                 print(f"[API] Parse/analytics failed: {e}")
-                self.send_response(500)
-                self.send_header('Content-Type', 'application/json')
-                self.end_headers()
-                self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
+                try:
+                    self.send_response(500)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": str(e) or "Parse failed"}).encode('utf-8'))
+                except Exception:
+                    pass
 
         elif self.path == '/api/parse':
             print(f"[API] Manual re-parse triggered...")
@@ -402,11 +579,15 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({"status": "success"}).encode('utf-8'))
-            except Exception as e:
-                self.send_response(500)
-                self.send_header('Content-Type', 'application/json')
-                self.end_headers()
-                self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
+            except BaseException as e:
+                print(f"[API] Re-parse failed: {e}")
+                try:
+                    self.send_response(500)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": str(e) or "Parse failed"}).encode('utf-8'))
+                except Exception:
+                    pass
 
         elif self.path == '/api/save-data':
             content_length = int(self.headers.get('Content-Length', 0))
@@ -420,20 +601,8 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             try:
                 payload = json.loads(post_data.decode('utf-8'))
                 data_path = os.path.join(WORK_DIR, 'data.json')
-                import tempfile
-                import shutil as _shutil
-                fd, tmp_path = tempfile.mkstemp(dir=WORK_DIR, prefix='data_tmp_', suffix='.json')
-                try:
-                    with os.fdopen(fd, 'w', encoding='utf-8') as f:
-                        json.dump(payload, f, indent=2, ensure_ascii=False)
-                    try:
-                        os.replace(tmp_path, data_path)
-                    except PermissionError:
-                        _shutil.move(tmp_path, data_path)
-                except Exception as e:
-                    if os.path.exists(tmp_path):
-                        os.unlink(tmp_path)
-                    raise
+                # Shared helper: retries on OneDrive/AV locks, never leaves temp litter.
+                parse_mpesa._atomic_write_json(payload, data_path)
 
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
@@ -452,6 +621,15 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({"error": "Invalid JSON"}).encode('utf-8'))
+            except BaseException as e:
+                print(f"[API] save-data failed: {e}")
+                try:
+                    self.send_response(500)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": str(e) or "Save failed"}).encode('utf-8'))
+                except Exception:
+                    pass
 
         elif self.path == '/api/rebuild-analytics':
             try:
@@ -476,6 +654,72 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({"status": "success"}).encode('utf-8'))
+            except Exception as e:
+                self.send_response(500)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
+
+        elif self.path == '/api/unlock-pdf':
+            # Submit a password for a PDF that's already sitting in resources/
+            # (e.g. dropped in directly, found locked at startup) rather than
+            # one freshly uploaded through /api/upload.
+            content_length = int(self.headers.get('Content-Length', 0))
+            if content_length == 0:
+                self.send_response(400)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": "Empty request body"}).encode('utf-8'))
+                return
+            try:
+                payload = json.loads(self.rfile.read(content_length).decode('utf-8'))
+                filename = os.path.basename(payload.get('filename', ''))
+                password = payload.get('password', '')
+                filepath = os.path.realpath(os.path.join(WORK_DIR, 'resources', filename))
+                res_dir = os.path.realpath(os.path.join(WORK_DIR, 'resources'))
+                if not filename or not filepath.startswith(res_dir) or not os.path.isfile(filepath):
+                    self.send_response(404)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": "File not found in resources/."}).encode('utf-8'))
+                    return
+
+                import pdfplumber
+                try:
+                    with pdfplumber.open(filepath, password=password) as test_pdf:
+                        _ = test_pdf.pages
+                except Exception:
+                    self.send_response(401)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": "Incorrect password.", "needs_password": True}).encode('utf-8'))
+                    return
+
+                parse_mpesa.save_pdf_password(password)
+                print(f"[API] Password accepted for {filename} — re-parsing...")
+                run_parse()
+                run_analytics()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "success"}).encode('utf-8'))
+            except BaseException as e:
+                print(f"[API] unlock-pdf failed: {e}")
+                try:
+                    self.send_response(500)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": str(e) or "Unlock failed"}).encode('utf-8'))
+                except Exception:
+                    pass
+
+        elif self.path == '/api/cleanup':
+            try:
+                removed = cleanup_workdir(WORK_DIR)
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "success", "removed": removed}).encode('utf-8'))
             except Exception as e:
                 self.send_response(500)
                 self.send_header('Content-Type', 'application/json')
@@ -522,8 +766,6 @@ if __name__ == '__main__':
     print(f"\n[1/3] Scanning resources\\ for new PDFs...")
     try:
         run_parse()
-    except SystemExit:
-        pass
     except Exception as e:
         print(f"[WARN] Parser had an issue: {e}")
 
@@ -531,6 +773,11 @@ if __name__ == '__main__':
         run_analytics()
     except Exception as e:
         print(f"[WARN] Analytics had an issue: {e}")
+
+    try:
+        cleanup_workdir(WORK_DIR)
+    except Exception as e:
+        print(f"[WARN] Cleanup had an issue: {e}")
 
     # ── Kill any process already on port 8000 ─────────────────────────────────
     print(f"\n[2/3] Freeing port {PORT}...")
