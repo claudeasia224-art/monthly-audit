@@ -285,6 +285,85 @@ def load_user_rules(budgets_path: str = 'budgets.json') -> None:
     except (FileNotFoundError, json.JSONDecodeError):
         _USER_RULES = {}
 
+def merge_synced_transactions(current_data: dict, incoming: list, source: str = 'sms') -> int:
+    """
+    Single source of truth for merging phone-synced transactions (LAN sync or
+    Google Drive sync from the Android companion app) into data.json.
+
+    `incoming` items must already carry the RAW canonical fields the phone can
+    actually know: receipt, date (YYYY-MM-DD), month (YYYY-MM), details,
+    counterparty, status, flow ('money_in'/'money_out'), amount, balance.
+    category/needs_review/id are deliberately NOT trusted from the phone --
+    they are derived here via classify_transaction()/make_transaction_id(),
+    the exact same functions parse_pdf() uses, so SMS-sourced and PDF-sourced
+    transactions can never drift into different category logic (the same
+    class of bug fixed for reclassify_existing() -- see classify_transaction
+    docstring).
+
+    Dedup uses the composite key (receipt, date, amount, flow) -- matching
+    parse_pdf()'s own dedup -- NOT receipt alone, so a transaction captured by
+    both a PDF statement and SMS/Drive sync is recognized as the same
+    transaction and never double-counted, while two legitimately distinct
+    transactions that happen to share a receipt (rare) are not wrongly merged.
+
+    Returns the number of newly merged transactions.
+    """
+    all_tx = current_data.setdefault('all_transactions', [])
+
+    def _key(t: dict):
+        try:
+            amt = round(float(t.get('amount', 0) or 0), 2)
+        except (TypeError, ValueError):
+            amt = 0
+        return (t.get('receipt'), t.get('date'), amt, t.get('flow'))
+
+    existing_keys = {_key(t) for t in all_tx}
+    merged_count = 0
+
+    for raw in incoming:
+        receipt = raw.get('receipt')
+        date = raw.get('date')
+        flow = raw.get('flow')
+        if not receipt or not date or flow not in ('money_in', 'money_out'):
+            continue  # malformed/incomplete row from the phone -- skip, don't guess
+        try:
+            amount = round(float(raw.get('amount', 0) or 0), 2)
+        except (TypeError, ValueError):
+            continue
+        if amount <= 0:
+            continue
+
+        key = (receipt, date, amount, flow)
+        if key in existing_keys:
+            continue
+
+        month = raw.get('month') or (date[:7] if len(date) >= 7 else '')
+        tx = {
+            'receipt':      receipt,
+            'date':         date,
+            'month':        month,
+            'details':      raw.get('details') or '',
+            'counterparty': raw.get('counterparty') or '',
+            'status':       raw.get('status') or 'Completed',
+            'flow':         flow,
+            'amount':       amount,
+            'balance':      raw.get('balance'),
+            'source':       source,
+        }
+        category, needs_review = classify_transaction(tx)
+        tx['category'] = category
+        tx['needs_review'] = needs_review
+        tx['id'] = make_transaction_id(receipt, date, amount, flow, len(all_tx) + merged_count)
+
+        all_tx.append(tx)
+        existing_keys.add(key)
+        merged_count += 1
+
+    if merged_count > 0:
+        all_tx.sort(key=lambda x: str(x.get('date', '')), reverse=True)
+
+    return merged_count
+
 def categorize_transaction(details: str, flow: str = 'money_out') -> str:
     """Derive a clean category from the transaction details string.
 

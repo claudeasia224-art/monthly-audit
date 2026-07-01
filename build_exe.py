@@ -22,6 +22,7 @@ DATA_FILES_RAW = [
     ('favicon.ico',  '.'),
     ('ai_engine.js', '.'),
     ('vendor',       'vendor'),
+    ('assets',       'assets'),
 ]
 sep = ';'  # Windows separator for PyInstaller
 
@@ -53,7 +54,13 @@ HIDDEN_IMPORTS = [
     'webbrowser', 'threading', 'socketserver', 'http.server',
     'gzip', 'json', 'csv', 'tempfile', 'hashlib', 'glob',
     'pystray', 'pystray._win32', 'qrcode',
-    'googleapiclient', 'google.oauth2', 'google_auth_oauthlib'
+    'googleapiclient', 'google.oauth2', 'google_auth_oauthlib',
+    # Claude/Anthropic SDK (AI financial advisor) — httpx's transport stack
+    # uses import patterns PyInstaller's static analysis can miss, so these
+    # are listed explicitly rather than relying on auto-detection.
+    'anthropic', 'anthropic._base_client', 'anthropic.resources', 'anthropic.types',
+    'httpx', 'httpx._transports.default', 'httpcore', 'h11',
+    'anyio', 'anyio._backends._asyncio', 'sniffio', 'distro', 'jiter',
 ]
 
 
@@ -120,6 +127,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon='{os.path.join(BASE, "favicon.ico").replace(chr(92), "/")}',
 )
 """
     spec_path = os.path.join(BASE, 'FinDash.spec')

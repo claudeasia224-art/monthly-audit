@@ -9,10 +9,13 @@ temp.js
 .env
 .env.*
 resources/passwords.json
+credentials.json
+token.json
 
 # User financial data — NEVER commit
 data.json
 data.json.gz
+data.json.*
 data_tmp_*.json
 analytics.json
 budgets.json
@@ -46,3 +49,5 @@ fixes.zip
 out.html
 script_check.js
 test.js
+logo_transparent_test.png
+findash.log

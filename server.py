@@ -8,6 +8,7 @@ import urllib.parse
 import gzip
 import io
 import time
+import tempfile
 import threading
 import webbrowser
 import requests
@@ -109,6 +110,22 @@ def cleanup_workdir(work_dir: str) -> dict:
               f"{len(removed['backups'])} old backup(s): "
               f"{removed['temp_files'] + removed['backups']}")
     return removed
+
+def _atomic_write_text(text: str, path: str):
+    """Small atomic write for tiny local text files (.env). Not the 13MB-data
+    retry machinery in parse_mpesa._atomic_write_json — just tempfile+replace."""
+    dir_of = os.path.dirname(os.path.abspath(path))
+    fd, tmp_path = tempfile.mkstemp(dir=dir_of, prefix='.env_tmp_')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(text)
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 # ── AI financial-advisor context ──────────────────────────────────────────────
 ADVISOR_SYSTEM = (
@@ -227,6 +244,15 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         clean_path = self.path.split('?', 1)[0]
+
+        if clean_path == '/api/config-status':
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps({
+                "has_anthropic_key": bool(os.environ.get('ANTHROPIC_API_KEY'))
+            }).encode('utf-8'))
+            return
 
         # ── Serve data JSON files from WORK_DIR (not the bundled assets dir) ──
         DATA_FILES = ('data.json', 'analytics.json', 'budgets.json')
@@ -835,6 +861,34 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
 
+        elif self.path == '/api/setup-key':
+            # First-run setup: let the user paste their own Claude API key
+            # from the browser instead of hand-editing .env next to the exe.
+            content_length = int(self.headers.get('Content-Length', 0))
+            if content_length == 0:
+                self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"error": "Empty request body"}).encode('utf-8')); return
+            try:
+                payload = json.loads(self.rfile.read(content_length).decode('utf-8'))
+                key = (payload.get('api_key') or '').strip()
+                if not key.startswith('sk-ant-'):
+                    self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                    self.wfile.write(json.dumps({"error": "That doesn't look like a Claude API key (should start with sk-ant-)."}).encode('utf-8'))
+                    return
+                env_path = os.path.join(WORK_DIR, '.env')
+                lines = []
+                if os.path.exists(env_path):
+                    with open(env_path, 'r', encoding='utf-8') as f:
+                        lines = [l for l in f.read().splitlines() if not l.strip().startswith('ANTHROPIC_API_KEY=')]
+                lines.append(f'ANTHROPIC_API_KEY={key}')
+                _atomic_write_text('\n'.join(lines) + '\n', env_path)
+                os.environ['ANTHROPIC_API_KEY'] = key  # take effect immediately, no restart needed
+                self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"status": "success"}).encode('utf-8'))
+            except Exception as e:
+                self.send_response(500); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
+
         elif self.path == '/api/sync_sms':
             # ── Mobile Sync: Receive SMS-parsed transactions from Android app ──
             content_length = int(self.headers.get('Content-Length', 0))
@@ -863,29 +917,14 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 else:
                     current_data = {"all_transactions": []}
 
-                # Build lookup of existing Receipt Numbers for deduplication
-                existing_receipts = set()
-                for tx in current_data.get("all_transactions", []):
-                    rn = tx.get("Receipt No.")
-                    if rn:
-                        existing_receipts.add(rn)
-
-                merged_count = 0
-                for tx in transactions:
-                    receipt = tx.get("Receipt No.")
-                    if not receipt:
-                        continue
-                    if receipt not in existing_receipts:
-                        # Mark source so the UI can distinguish SMS vs PDF transactions
-                        tx.setdefault("source", "sms")
-                        current_data["all_transactions"].append(tx)
-                        existing_receipts.add(receipt)
-                        merged_count += 1
+                # merge_synced_transactions is the single source of truth for
+                # turning phone-parsed rows into canonical transaction records
+                # (id/category/needs_review via the same functions parse_pdf()
+                # uses) and deduping against PDF-sourced data via the composite
+                # (receipt, date, amount, flow) key -- not receipt alone.
+                merged_count = parse_mpesa.merge_synced_transactions(current_data, transactions, source='sms')
 
                 if merged_count > 0:
-                    current_data["all_transactions"].sort(
-                        key=lambda x: str(x.get('date', '')), reverse=True
-                    )
                     parse_mpesa._atomic_write_json(current_data, data_path)
                     try:
                         run_analytics()

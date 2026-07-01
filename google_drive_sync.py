@@ -96,7 +96,8 @@ def sync_from_drive(work_dir):
         transactions = payload.get('transactions', [])
         if not transactions: return 0
 
-        # 3. Merge into data.json
+        # 3. Merge into data.json -- shared with server.py's /api/sync_sms so
+        #    both sync paths use the exact same classify/id/dedup logic.
         import parse_mpesa
         data_path = os.path.join(work_dir, 'data.json')
         if os.path.exists(data_path):
@@ -105,20 +106,9 @@ def sync_from_drive(work_dir):
         else:
             current_data = {"all_transactions": []}
 
-        existing_receipts = {tx.get("Receipt No.") for tx in current_data.get("all_transactions", []) if tx.get("Receipt No.")}
-        merged_count = 0
-        
-        for tx in transactions:
-            receipt = tx.get("Receipt No.")
-            if not receipt: continue
-            if receipt not in existing_receipts:
-                tx.setdefault("source", "sms")
-                current_data["all_transactions"].append(tx)
-                existing_receipts.add(receipt)
-                merged_count += 1
-                
+        merged_count = parse_mpesa.merge_synced_transactions(current_data, transactions, source='sms')
+
         if merged_count > 0:
-            current_data["all_transactions"].sort(key=lambda x: str(x.get('date', '')), reverse=True)
             parse_mpesa._atomic_write_json(current_data, data_path)
             
             try:
