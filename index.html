@@ -8,17 +8,23 @@
     <meta name="description" content="FinDash Pro – Personal monthly financial audit dashboard for M-PESA statements with AI insights and budget tracking.">
 
     <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="vendor/fonts/inter/300.css">
+    <link rel="stylesheet" href="vendor/fonts/inter/400.css">
+    <link rel="stylesheet" href="vendor/fonts/inter/500.css">
+    <link rel="stylesheet" href="vendor/fonts/inter/600.css">
+    <link rel="stylesheet" href="vendor/fonts/inter/700.css">
+    <link rel="stylesheet" href="vendor/fonts/inter/800.css">
+    <link rel="stylesheet" href="vendor/fonts/jetbrains-mono/400.css">
+    <link rel="stylesheet" href="vendor/fonts/jetbrains-mono/500.css">
+    <link rel="stylesheet" href="vendor/fonts/jetbrains-mono/600.css">
 
     <!-- Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 
     <!-- ApexCharts -->
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.46.0/dist/apexcharts.min.js"></script>
+    <script src="vendor/apexcharts.min.js"></script>
     <!-- SheetJS (xlsx export) -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="vendor/xlsx.full.min.js"></script>
 
     <style>
         /* ══════════════════════════════════════════════
@@ -788,6 +794,164 @@
             margin-bottom: 16px;
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* ════════════════════════════════════════════════════════════════
+           GLASSMORPHISM REFINEMENT LAYER  (Issue #4 — aesthetics)
+           Appended last so these rules win without touching the originals.
+           Professional, sleek, soft-glass dark theme + glow + motion.
+        ════════════════════════════════════════════════════════════════ */
+        :root {
+            /* Smoother, deeper base with a cool undertone */
+            --bg:          #060709;
+            --surface:     rgba(20, 23, 30, 0.55);
+            --surface-2:   rgba(28, 32, 41, 0.60);
+            --surface-3:   rgba(40, 45, 56, 0.62);
+            --border:      rgba(150, 162, 190, 0.14);
+            --border-2:    rgba(150, 162, 190, 0.30);
+            --glass-hi:    rgba(255, 255, 255, 0.06);
+            --radius:      16px;
+            --radius-sm:   10px;
+            --radius-xs:   8px;
+            --blue:        #2f8fff;
+            --blue-light:  #5fb0ff;
+            --blue-glow:   rgba(47, 143, 255, 0.45);
+            --blue-dim:    rgba(47, 143, 255, 0.14);
+            --shadow-soft: 0 8px 30px rgba(0, 0, 0, 0.45);
+            --shadow-lift: 0 18px 50px rgba(0, 0, 0, 0.55);
+            --ease:        cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* ── Animated aurora backdrop ─────────────────────────────────── */
+        body {
+            background:
+                radial-gradient(1100px 700px at 12% -10%, rgba(47,143,255,0.10), transparent 60%),
+                radial-gradient(900px 700px at 100% 8%, rgba(201,168,76,0.06), transparent 55%),
+                radial-gradient(800px 800px at 50% 120%, rgba(47,143,255,0.06), transparent 60%),
+                var(--bg);
+            background-attachment: fixed;
+        }
+        body::before {
+            content: '';
+            position: fixed; inset: -25%;
+            z-index: 0; pointer-events: none;
+            background:
+                radial-gradient(40% 40% at 22% 28%, rgba(47,143,255,0.09), transparent 70%),
+                radial-gradient(35% 35% at 78% 72%, rgba(201,168,76,0.06), transparent 70%);
+            filter: blur(40px);
+            animation: auroraDrift 30s var(--ease) infinite alternate;
+            will-change: transform;
+        }
+        @keyframes auroraDrift {
+            0%   { transform: translate3d(-3%, -2%, 0) scale(1); }
+            100% { transform: translate3d(4%, 3%, 0) scale(1.14); }
+        }
+        /* Keep all real content above the aurora layer */
+        .sidebar { z-index: 50; }
+        .main-content { position: relative; z-index: 1; }
+
+        /* ── Smooth transitions on interactive surfaces ───────────────── */
+        .card, .kpi-tile, .budget-card, .btn, .nav-item, .badge, .field,
+        .field-select, .clarify-tx-card, .toast {
+            transition: transform 0.32s var(--ease), box-shadow 0.32s var(--ease),
+                        border-color 0.32s var(--ease), background 0.32s var(--ease);
+        }
+
+        /* ── Glass cards ──────────────────────────────────────────────── */
+        .card, .budget-card, .kpi-tile {
+            border-radius: var(--radius) !important;
+            background:
+                linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0.012)),
+                var(--surface);
+            backdrop-filter: blur(14px) saturate(135%);
+            -webkit-backdrop-filter: blur(14px) saturate(135%);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-soft), inset 0 1px 0 var(--glass-hi);
+        }
+        .card:hover, .budget-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--border-2);
+            box-shadow: var(--shadow-lift), inset 0 1px 0 var(--glass-hi);
+        }
+        .kpi-tile:hover { transform: translateY(-4px); }
+        .kpi-value { text-shadow: 0 0 22px rgba(255,255,255,0.18); }
+
+        /* ── Sidebar glass ────────────────────────────────────────────── */
+        .sidebar {
+            background: linear-gradient(180deg, rgba(20,23,30,0.74), rgba(10,12,16,0.74));
+            backdrop-filter: blur(26px) saturate(140%);
+            -webkit-backdrop-filter: blur(26px) saturate(140%);
+            border-right: 1px solid var(--border);
+        }
+
+        /* ── Nav items — glass pills with active glow ─────────────────── */
+        .nav-item { border-radius: var(--radius-sm); margin: 2px 0; }
+        .nav-item:hover { background: rgba(255,255,255,0.05); transform: translateX(2px); }
+        .nav-item.active {
+            background: linear-gradient(90deg, rgba(47,143,255,0.18), rgba(47,143,255,0.03));
+            box-shadow: inset 0 0 0 1px rgba(47,143,255,0.32), 0 0 18px rgba(47,143,255,0.16);
+        }
+
+        /* ── Buttons — soft glass + press feedback ────────────────────── */
+        .btn { border-radius: var(--radius-sm) !important; }
+        .btn:hover { transform: translateY(-1px); }
+        .btn:active { transform: translateY(0) scale(0.98); }
+
+        /* ── Pills, fields, progress ──────────────────────────────────── */
+        .badge { border-radius: 999px !important; }
+        .field, .field-select { border-radius: var(--radius-sm) !important; }
+        .progress-track { border-radius: 999px !important; height: 6px; }
+        .progress-fill  { border-radius: 999px !important; }
+
+        /* Round the inline-styled controls inside JS-built budget cards */
+        .budget-card input, .budget-card button, .budget-card select { border-radius: var(--radius-xs) !important; }
+
+        /* ── Tables ───────────────────────────────────────────────────── */
+        .data-table, .ledger-table { border-radius: var(--radius-sm); overflow: hidden; }
+
+        /* ── Toast glass ──────────────────────────────────────────────── */
+        .toast { border-radius: var(--radius-sm) !important; backdrop-filter: blur(18px) saturate(140%); }
+
+        /* ── Motion: tab + card entrances ─────────────────────────────── */
+        .tab-content.active { animation: fadeInUp 0.5s var(--ease); }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        /* Entrance only for stable surfaces (NOT budget cards, which re-render
+           on every keystroke and would otherwise re-animate / flicker). */
+        .card, .kpi-tile { animation: cardIn 0.5s var(--ease) both; }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.99); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* ── Refined scrollbar ────────────────────────────────────────── */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(150,162,190,0.45); }
+
+        /* ── Spacing & type rhythm (consistency polish) ───────────────── */
+        .card { margin-bottom: 0; }                 /* spacing owned by grids/wrappers, not the card */
+        .card-header { padding: 15px 20px; }
+        .card-title { letter-spacing: 0.12em; }
+        .page-header { margin-bottom: 22px; }
+        .page-title { letter-spacing: 0.06em; }     /* 1px tracking looked stretched at 24px */
+        .analytics-grid { gap: 20px; margin-bottom: 24px; }
+        .kpi-grid { gap: 16px; margin-bottom: 24px; }
+        .kpi-tile { padding: 20px; }
+        .kpi-value { letter-spacing: -0.01em; }
+        .sidebar-label { margin-bottom: 6px; }
+        /* All monetary/number displays share the mono font + tabular figures so
+           columns line up cleanly. */
+        .kpi-value, .stat-value, [class*="mono"], .data-table td.r, .ledger-table td {
+            font-variant-numeric: tabular-nums;
+        }
+        .verify-item { padding: 12px 4px; gap: 12px; }
+
+        /* ── Accessibility: honor reduced-motion ──────────────────────── */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
     </style>
 </head>
 <body>
@@ -804,7 +968,6 @@
         <i class="fas fa-bars"></i>
     </button>
     <span style="font-size:15px; font-weight:400; letter-spacing:1px; text-transform:uppercase;">Fin<span class="gold-accent">Dash</span> Pro</span>
-    <div class="avatar" style="width:30px;height:30px;font-size:11px;">BM</div>
 </div>
 
 <!-- Sidebar -->
@@ -814,7 +977,7 @@
         <div class="logo-icon">F</div>
         <div>
             <div class="logo-text">Fin<span>Dash</span> Pro</div>
-            <div class="logo-sub">Monthly Audit</div>
+            <div class="logo-sub">Monthly Audit <span style="opacity: 0.5; margin-left: 4px; font-size: 9px;">v2.0</span></div>
         </div>
     </div>
 
@@ -846,24 +1009,14 @@
         <div class="nav-item" onclick="switchTab('tab-upload', this)" id="nav-upload">
             <i class="fas fa-file-arrow-up nav-icon"></i> Upload PDFs
         </div>
-        <div class="nav-item" onclick="switchTab('tab-ai', this)" id="nav-ai">
-            <i class="fas fa-sparkles nav-icon"></i> AI Analysis
+        <div class="nav-item" onclick="switchTab('tab-mobilesync', this)" id="nav-mobilesync">
+            <i class="fas fa-mobile-screen nav-icon"></i> Mobile Sync
         </div>
         <div class="nav-item" onclick="openPrintReport()" id="nav-print">
             <i class="fas fa-print nav-icon"></i> Print Report
         </div>
     </nav>
 
-    <!-- User -->
-    <div class="sidebar-user" style="position: relative;">
-        <div style="display:flex; align-items:center; gap:12px;">
-            <div class="avatar">BM</div>
-            <div>
-                <div class="user-name">Brian M.</div>
-                <div class="user-badge"><i class="fas fa-circle" style="font-size:7px;"></i> Pro Member</div>
-            </div>
-        </div>
-    </div>
 </aside>
 
 <!-- Processing Overlay -->
@@ -1103,9 +1256,15 @@
 
         <!-- ══════════════════ ANALYTICS ══════════════════ -->
         <div id="tab-analytics" class="tab-content">
-            <div class="page-header">
-                <div class="page-title">Analytics</div>
-                <div class="page-sub">Deep-dive into spending trends and patterns.</div>
+            <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;">
+                <div>
+                    <div class="page-title">Analytics</div>
+                    <div class="page-sub">Deep-dive into spending trends and patterns.</div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;min-width:200px;">
+                    <label class="sidebar-label" style="margin:0;color:var(--text-muted);text-align:right;">Analysis Month</label>
+                    <select id="analytics-month-select" class="field" onchange="onAnalyticsMonthChange()"></select>
+                </div>
             </div>
 
             <!-- Multi-Account Comparison (shown only when >1 account) -->
@@ -1135,15 +1294,21 @@
             </div>
 
             <div class="analytics-grid">
-                <!-- Trend Chart -->
+                <!-- Month-over-Month Trends (real analytics: per-category deltas from analytics.json,
+                     not a re-render of the Dashboard's aggregate cash-flow chart) -->
                 <div class="card">
-                    <div class="card-header"><span class="card-title">Cash Flow Momentum</span></div>
-                    <div style="padding:16px;"><div id="analyticsTrendChart" style="height:280px;"></div></div>
+                    <div class="card-header">
+                        <span class="card-title">Month-over-Month Trends</span>
+                        <span style="font-size:11px;color:var(--text-dim);" id="mom-trend-period"></span>
+                    </div>
+                    <div style="padding:16px;" id="mom-trends-container">
+                        <div style="color:var(--text-dim);font-size:13px;">Load data to see month-over-month category trends.</div>
+                    </div>
                 </div>
 
                 <!-- Key Stats -->
                 <div class="card">
-                    <div class="card-header"><span class="card-title">Key Statistics</span></div>
+                    <div class="card-header"><span class="card-title">Key Statistics</span><span style="font-size:11px;color:var(--text-dim);" class="analytics-scope-label">All time</span></div>
                     <div style="padding:20px;display:flex;flex-direction:column;gap:18px;">
                         <div>
                             <div class="stat-label">Avg Daily Spend</div>
@@ -1169,8 +1334,28 @@
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-header"><span class="card-title">Top 10 Merchants (All Time)</span></div>
+            <!-- Recommendations + Next-Month Improvement Plan (rule-based, computed
+                 server-side in analytics.py — previously generated but never shown) -->
+            <div class="analytics-grid" style="margin-top:24px;">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Recommendations</span></div>
+                    <div style="padding:16px;" id="recommendations-container">
+                        <div style="color:var(--text-dim);font-size:13px;">Load data to see recommendations.</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Next-Month Improvement Plan</span>
+                        <span style="font-size:11px;color:var(--text-dim);">Per-category targets for the upcoming month</span>
+                    </div>
+                    <div style="padding:16px;" id="improvement-plan-container">
+                        <div style="color:var(--text-dim);font-size:13px;">Load data to see next month's targets.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top:24px;">
+                <div class="card-header"><span class="card-title">Top 10 Merchants</span><span style="font-size:11px;color:var(--text-dim);" class="analytics-scope-label">All time</span></div>
                 <div style="padding:16px;"><div id="analyticsMerchantsChart" style="height:360px;"></div></div>
             </div>
 
@@ -1189,6 +1374,30 @@
                     </div>
                 </div>
             </div>
+
+            <!-- ── AI Insights (relocated from its own top-level tab — ai_engine.js
+                 injects the full analysis UI into #tab-ai on init; only the section
+                 heading + placeholder card live here statically) ────────────────── -->
+            <div style="margin-top:24px;">
+                <div class="page-header" style="margin-bottom:16px;">
+                    <div class="page-title" style="font-size:18px;">AI Insights</div>
+                    <div class="page-sub">AI-generated analysis of your spending, on demand.</div>
+                </div>
+                <div id="tab-ai">
+                    <!-- Auditor -->
+                    <div class="card" id="ai-auditor-card">
+                        <div class="card-header" style="justify-content:space-between; align-items:center;">
+                            <span class="card-title"><i class="fas fa-shield-halved" style="color:var(--blue-light);margin-right:6px;"></i>Integrity & System Auditor</span>
+                            <button class="btn btn-outline" onclick="runSystemAudit()" style="font-size:11px; padding:4px 8px;" id="ai-audit-btn">
+                                <i class="fas fa-play"></i> Run Audit
+                            </button>
+                        </div>
+                        <div style="padding:16px;font-size:12px;color:var(--text-muted);" id="ai-auditor-log">
+                            <em>System auditor has not run yet this session. It will run automatically a few seconds after data loads, or click "Run Audit" to check now.</em>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- ══════════════════ BUDGETS ══════════════════ -->
@@ -1203,7 +1412,8 @@
                 <div class="card-header">
                     <span class="card-title"><i class="fas fa-coins gold-accent" style="margin-right:6px;"></i>Income Distribution Engine</span>
                     <div style="display:flex;gap:10px;align-items:stretch;">
-                        <button class="btn btn-outline" onclick="openPrintReport()" style="font-size:12px;min-width:140px;height:36px;"><i class="fas fa-print"></i> Print</button>
+                        <button class="btn btn-outline" onclick="openPrintReport(false)" style="font-size:12px;min-width:120px;height:36px;" title="Quick print, no AI"><i class="fas fa-print"></i> Print</button>
+                        <button class="btn btn-gold" onclick="openPrintReport(true)" style="font-size:12px;min-width:170px;height:36px;" title="Full monthly report with AI advisor commentary"><i class="fas fa-file-invoice"></i> Monthly Report + AI</button>
                         <button class="btn btn-gold" onclick="saveBudgetConfig()" id="save-budgets-btn" style="font-size:12px;min-width:140px;height:36px;"><i class="fas fa-save"></i> Save Config</button>
                     </div>
                 </div>
@@ -1213,7 +1423,7 @@
                             <label class="sidebar-label" style="color:var(--text-muted);">Monthly Income (KES)</label>
                             <div style="position:relative;">
                                 <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text-dim);font-weight:300;">KES</span>
-                                <input type="number" id="monthly-income-input" class="field" style="padding-left:40px;font-size:15px;font-weight:400;" placeholder="e.g. 80000" oninput="recalculateDistribution(); try{sessionStorage.setItem('findash_income',this.value)}catch(e){}">
+                                <input type="text" inputmode="decimal" id="monthly-income-input" class="field" style="padding-left:40px;font-size:15px;font-weight:500;font-family:'JetBrains Mono',monospace;" placeholder="e.g. 80,000" oninput="recalculateDistribution(); try{sessionStorage.setItem('findash_income',String(parseIncomeInput()))}catch(e){}" onblur="formatIncomeInput()">
                             </div>
                         </div>
                         <div>
@@ -1422,18 +1632,44 @@
             </div>
         </div>
 
-        <!-- ══════════════════ AI ANALYSIS ══════════════════ -->
-        <div id="tab-ai" class="tab-content">
-            <!-- Auditor -->
-            <div class="card" id="ai-auditor-card">
-                <div class="card-header" style="justify-content:space-between; align-items:center;">
-                    <span class="card-title"><i class="fas fa-shield-halved" style="color:var(--blue-light);margin-right:6px;"></i>Integrity & System Auditor</span>
-                    <button class="btn btn-outline" onclick="runSystemAudit()" style="font-size:11px; padding:4px 8px;" id="ai-audit-btn">
-                        <i class="fas fa-play"></i> Run Audit
-                    </button>
+        <!-- Mobile Sync Tab -->
+        <div id="tab-mobilesync" class="tab-content">
+            <div class="page-header">
+                <div class="page-title">Mobile SMS Sync</div>
+                <div class="page-sub">Sync real-time M-PESA SMS transactions directly from your Android phone to FinDash Pro.</div>
+            </div>
+
+            <div class="card" style="margin-bottom:20px; display:flex; flex-direction:column; align-items:center; text-align:center; padding:40px 20px;">
+                <div style="font-size:18px; font-weight:500; margin-bottom:12px; color:var(--text);">Pair Your Device</div>
+                <div style="font-size:13px; color:var(--text-muted); max-width:400px; margin-bottom:24px; line-height:1.5;">
+                    Open the FinDash Pro Android app and scan this QR code to instantly pair your phone over your local Wi-Fi network.
                 </div>
-                <div style="padding:16px;font-size:12px;color:var(--text-muted);" id="ai-auditor-log">
-                    <em>System auditor has not run yet this session. It will run automatically a few seconds after data loads, or click "Run Audit" to check now.</em>
+                
+                <div id="qr-container" style="background:white; padding:16px; border-radius:12px; display:inline-block; margin-bottom:24px; box-shadow:0 8px 24px rgba(0,0,0,0.2);">
+                    <img id="sync-qr-img" src="" alt="Sync QR Code" style="width:200px; height:200px; display:block;" onerror="this.onerror=null; this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiByeD0iMiIgcnk9IjIiPjwvcmVjdD48bGluZSB4MT0iOSIgeTE9IjkiIHgyPSIxNSIgeTI9IjE1Ij48L2xpbmU+PGxpbmUgeDE9IjE1IiB5MT0iOSIgeDI9IjkiIHkyPSIxNSI+PC9saW5lPjwvc3ZnPg==';">
+                </div>
+
+                <div class="stat-box" style="display:inline-flex; gap:16px; align-items:center; text-align:left; background:var(--bg); border:1px solid var(--border);">
+                    <div>
+                        <div style="font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Server Address</div>
+                        <div id="sync-ip-text" style="font-size:14px; color:var(--blue-light); font-family:monospace;">Waiting...</div>
+                    </div>
+                    <div style="width:1px; height:30px; background:var(--border);"></div>
+                    <div>
+                        <div style="font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Synced SMS</div>
+                        <div id="sync-count-text" style="font-size:14px; font-weight:500;">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title"><i class="fab fa-google-drive" style="color:#34a853;margin-right:6px;"></i>Google Drive Fallback (Active)</span>
+                </div>
+                <div style="padding:20px;">
+                    <p style="font-size:13px; color:var(--text-dim); line-height:1.6; margin-bottom:16px;">
+                        The desktop app will automatically poll your Google Drive every hour for offline transactions pushed by the Android app. 
+                    </p>
                 </div>
             </div>
         </div>
@@ -1471,7 +1707,6 @@
             </div>
             <div style="text-align:right;font-size:11px;color:#555;">
                 <div id="print-date"></div>
-                <div style="font-weight:300;margin-top:2px;">Brian M. · Pro Member</div>
             </div>
         </div>
 
@@ -1523,6 +1758,40 @@
             <tbody id="print-cat-tbody"></tbody>
         </table>
 
+        <!-- Month-over-Month -->
+        <div id="print-mom-wrap" style="display:none;">
+            <h2 style="font-size:13px;font-weight:400;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #e5e7eb;">Month-over-Month Change</h2>
+            <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:20px;">
+                <thead><tr style="background:#f9fafb;">
+                    <th style="text-align:left;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Category</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Previous</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">This Month</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Change</th>
+                </tr></thead>
+                <tbody id="print-mom-tbody"></tbody>
+            </table>
+        </div>
+
+        <!-- Next-Month Plan -->
+        <div id="print-plan-wrap" style="display:none;">
+            <h2 style="font-size:13px;font-weight:400;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #e5e7eb;">Next-Month Targets</h2>
+            <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:20px;">
+                <thead><tr style="background:#f9fafb;">
+                    <th style="text-align:left;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Category</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">This Month</th>
+                    <th style="text-align:right;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Target</th>
+                    <th style="text-align:left;padding:7px 10px;font-weight:400;border-bottom:1px solid #e5e7eb;color:#374151;">Rationale</th>
+                </tr></thead>
+                <tbody id="print-plan-tbody"></tbody>
+            </table>
+        </div>
+
+        <!-- AI Advisor Commentary -->
+        <div id="print-ai-wrap" style="display:none;">
+            <h2 style="font-size:13px;font-weight:400;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #e5e7eb;">Advisor Commentary &amp; Action Items</h2>
+            <div id="print-ai-commentary" style="font-size:12px;line-height:1.7;padding:12px;border:1px solid #e5e7eb;background:#fafafa;margin-bottom:20px;"></div>
+        </div>
+
         <!-- Footer -->
         <div style="font-size:10px;color:#9ca3af;padding-top:10px;border-top:1px solid #e5e7eb;text-align:center;">
             Generated by FinDash Pro · Confidential Financial Report
@@ -1537,6 +1806,21 @@
     // ── Formatting Utilities ──
     const formatMoney = (amount) =>
         new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(amount || 0);
+
+    // Monthly-income field is a text input so it can show thousands separators
+    // (number inputs can't). These read/format it consistently everywhere.
+    window.parseIncomeInput = function () {
+        const el = document.getElementById('monthly-income-input');
+        if (!el) return 0;
+        const v = parseFloat((el.value || '').replace(/,/g, ''));
+        return isNaN(v) || v < 0 ? 0 : v;
+    };
+    window.formatIncomeInput = function () {
+        const el = document.getElementById('monthly-income-input');
+        if (!el) return;
+        const v = window.parseIncomeInput();
+        el.value = v ? v.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+    };
 
     const formatDate = (dateStr) => {
         const d = new Date(dateStr);
@@ -1581,6 +1865,7 @@
         if (el) el.classList.add('active');
 
         if (tabId === 'tab-dashboard') window.dispatchEvent(new Event('resize'));
+        if (tabId === 'tab-mobilesync') loadMobileSyncData();
 
         // Persist active tab
         try { sessionStorage.setItem('findash_active_tab', tabId); } catch(e) {}
@@ -1591,12 +1876,26 @@
         }
     };
 
+    window.loadMobileSyncData = async () => {
+        try {
+            document.getElementById('sync-qr-img').src = '/api/sync_qr?' + new Date().getTime();
+            const res = await fetch('/api/sync_status');
+            const data = await res.json();
+            document.getElementById('sync-ip-text').innerText = `${data.local_ip}:${data.port}`;
+            document.getElementById('sync-count-text').innerText = data.sms_transactions || 0;
+        } catch (e) {
+            console.error('Failed to load sync status:', e);
+            document.getElementById('sync-ip-text').innerText = 'Offline';
+        }
+    };
+
     // ── Bell Click Handler (Consolidated) ──
     window.handleBellClick = () => {
-        // Switch to AI tab for audit/anomaly review
-        const aiTab = document.getElementById('nav-ai');
-        if (aiTab) {
-            switchTab('tab-ai', aiTab);
+        // AI Insights (incl. the Integrity & System Auditor) now lives inside
+        // the Analytics tab rather than its own nav entry.
+        const analyticsNav = document.getElementById('nav-analytics');
+        if (analyticsNav) {
+            switchTab('tab-analytics', analyticsNav);
         }
     };
 
@@ -1605,6 +1904,7 @@
     let originalAppData = null;
     let globalBudgets = {};
     let appData = null;
+    let analyticsData = null; // contents of analytics.json (mom_pairs, per_month_recs, per_month_plans, ...)
     let budgetConfig = {};
     let spentByMonthCache = {};
     let manualSpentConfig = {};
@@ -1871,69 +2171,17 @@
     const renderAnalytics = (data) => {
         const allTx = data.all_transactions;
 
-        // Avg daily spend
-        if (allTx.length > 0) {
-            let minD = new Date(allTx[0].date), maxD = new Date(allTx[0].date);
-            allTx.forEach(tx => {
-                const d = new Date(tx.date);
-                if (d < minD) minD = d;
-                if (d > maxD) maxD = d;
-            });
-            const days = Math.max(1, Math.ceil((maxD - minD) / 86400000));
-            document.getElementById('avg-daily-spend').innerText = formatMoney(data.combined_summary.total_out / days);
+        // Real analytics, sourced from analytics.json (computed server-side,
+        // previously fetched nowhere in the frontend): month-over-month
+        // category deltas, rule-based recommendations, next-month targets.
+        populateAnalyticsMonthSelector();
 
-            let maxE = null;
-            allTx.forEach(tx => { if (tx.flow === 'money_out' && (!maxE || tx.amount > maxE.amount)) maxE = tx; });
-            if (maxE) {
-                document.getElementById('max-expense-amt').innerText = formatMoney(maxE.amount);
-                document.getElementById('max-expense-merchant').innerText = maxE.details?.substring(0, 60) || maxE.counterparty;
-                document.getElementById('max-expense-date').innerText = maxE.date;
-            }
-
-            // Savings rate
-            const sr = data.combined_summary.total_in > 0
-                ? Math.max(0, ((data.combined_summary.total_in - data.combined_summary.total_out) / data.combined_summary.total_in * 100))
-                : 0;
-            document.getElementById('savings-rate').innerText = sr.toFixed(1) + '%';
-            document.getElementById('savings-rate-bar').style.width = Math.min(100, sr) + '%';
-        }
-
-        // Trend chart
-        const months = Object.keys(data.combined_summary.monthly).sort();
-        const inData = months.map(m => data.combined_summary.monthly[m].money_in || 0);
-        const outData = months.map(m => data.combined_summary.monthly[m].money_out || 0);
-
-        if (analyticsTrendChartInstance) analyticsTrendChartInstance.destroy();
-        analyticsTrendChartInstance = new ApexCharts(document.querySelector('#analyticsTrendChart'), {
-            series: [{ name: 'Money In', data: inData }, { name: 'Money Out', data: outData }],
-            chart: { type: 'area', height: 280, toolbar: { show: false }, background: 'transparent', fontFamily: 'Inter, sans-serif' },
-            colors: ['#1a7fd4', '#ef4444'],
-            dataLabels: { enabled: false },
-            stroke: { curve: 'smooth', width: 2 },
-            fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.25, opacityTo: 0.02, stops: [0, 100] } },
-            xaxis: { categories: months, labels: { style: { colors: '#8a92a3' } }, axisBorder: { show: false }, axisTicks: { show: false } },
-            yaxis: { labels: { formatter: v => 'KES ' + (v/1000).toFixed(0) + 'k', style: { colors: '#8a92a3' } } },
-            theme: { mode: 'dark' },
-            grid: { borderColor: '#2a2f3a', strokeDashArray: 3 },
-            legend: { labels: { colors: '#8a92a3' } }
-        });
-        analyticsTrendChartInstance.render();
-
-        // Top merchants
-        const topM = (data.combined_summary.top_merchants || []).slice(0, 10);
-        if (analyticsMerchantsChartInstance) analyticsMerchantsChartInstance.destroy();
-        analyticsMerchantsChartInstance = new ApexCharts(document.querySelector('#analyticsMerchantsChart'), {
-            series: [{ name: 'Spent', data: topM.map(m => m.amount) }],
-            chart: { type: 'bar', height: 360, toolbar: { show: false }, background: 'transparent', fontFamily: 'Inter, sans-serif' },
-            colors: ['#c9a84c'],
-            plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '55%' } },
-            dataLabels: { enabled: false },
-            xaxis: { categories: topM.map(m => m.name), labels: { formatter: v => 'KES ' + (v/1000).toFixed(0) + 'k', style: { colors: '#8a92a3' } } },
-            yaxis: { labels: { style: { colors: '#8a92a3' } } },
-            theme: { mode: 'dark' },
-            grid: { borderColor: '#2a2f3a', strokeDashArray: 3 }
-        });
-        analyticsMerchantsChartInstance.render();
+        // Month-scoped widgets (Key Statistics + Top Merchants) + the MoM/recs/
+        // plan sections all follow the Analytics month selector.
+        renderAnalyticsMonthScoped();
+        renderMomTrends();
+        renderRecommendations();
+        renderImprovementPlan();
 
         // Recurring detection
         renderRecurring(allTx);
@@ -1944,6 +2192,203 @@
         // Multi-account comparison (uses original full data, unaffected by year filter)
         renderAccountComparison(originalAppData || data);
     };
+
+    // ── Real analytics, sourced from analytics.json ──────────────────────────
+    // Returns the YYYY-MM to focus the analytics widgets on: the Budget tab's
+    // selected month if it's one analytics.json actually has data for,
+    // otherwise the latest month analytics.py computed.
+    function getAnalyticsFocusMonth() {
+        if (!analyticsData) return null;
+        // Prefer the Analytics tab's own month selector, then the Budget tab's,
+        // then the latest month analytics.py computed.
+        const aSel = document.getElementById('analytics-month-select')?.value;
+        if (aSel && analyticsData.monthly && analyticsData.monthly[aSel]) return aSel;
+        const selected = document.getElementById('budget-month-select')?.value;
+        if (selected && analyticsData.monthly && analyticsData.monthly[selected]) return selected;
+        return analyticsData.latest_month || null;
+    }
+
+    // Populate the Analytics-tab month selector from the months analytics.py has.
+    function populateAnalyticsMonthSelector() {
+        const sel = document.getElementById('analytics-month-select');
+        if (!sel || !analyticsData || !analyticsData.monthly) return;
+        const months = Object.keys(analyticsData.monthly).sort().reverse();
+        const prev = sel.value;
+        sel.innerHTML = '<option value="all">All Time</option>' +
+            months.map(m => `<option value="${m}">${formatMonth(m)}</option>`).join('');
+        if (prev && (prev === 'all' || months.includes(prev))) sel.value = prev;
+        else if (analyticsData.latest_month && months.includes(analyticsData.latest_month)) sel.value = analyticsData.latest_month;
+    }
+
+    window.onAnalyticsMonthChange = function () {
+        renderAnalyticsMonthScoped();
+        renderMomTrends();
+        renderRecommendations();
+        renderImprovementPlan();
+    };
+
+    // Key Statistics + Top Merchants, scoped to the Analytics month selector.
+    // ('all' shows every month.)
+    function renderAnalyticsMonthScoped() {
+        const src = (originalAppData && originalAppData.all_transactions) || (appData && appData.all_transactions) || [];
+        // Read the raw selector value so "all" genuinely means all-time here
+        // (getAnalyticsFocusMonth resolves "all" to the latest month, which is
+        // what the MoM/recs/plan sections need but NOT what these stats need).
+        const month = document.getElementById('analytics-month-select')?.value || getAnalyticsFocusMonth();
+        const tx = (month && month !== 'all') ? src.filter(t => t.month === month) : src;
+
+        const out = tx.filter(t => t.flow === 'money_out');
+        const totalOut = out.reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+        const totalIn = tx.filter(t => t.flow === 'money_in').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+
+        // Avg daily spend — over the actual span of activity in scope.
+        let days = 1;
+        if (tx.length) {
+            const ds = tx.map(t => new Date(t.date).getTime()).filter(n => !isNaN(n));
+            if (ds.length) days = Math.max(1, Math.ceil((Math.max(...ds) - Math.min(...ds)) / 86400000) + 1);
+        }
+        const avgEl = document.getElementById('avg-daily-spend');
+        if (avgEl) avgEl.innerText = formatMoney(totalOut / days);
+
+        // Largest single expense in scope.
+        let maxE = null;
+        out.forEach(t => { if (!maxE || t.amount > maxE.amount) maxE = t; });
+        const amtEl = document.getElementById('max-expense-amt');
+        const merEl = document.getElementById('max-expense-merchant');
+        const datEl = document.getElementById('max-expense-date');
+        if (amtEl) amtEl.innerText = maxE ? formatMoney(maxE.amount) : '–';
+        if (merEl) merEl.innerText = maxE ? (maxE.details?.substring(0, 60) || maxE.counterparty) : 'No data';
+        if (datEl) datEl.innerText = maxE ? maxE.date : '';
+
+        // Savings rate in scope.
+        const sr = totalIn > 0 ? Math.max(0, ((totalIn - totalOut) / totalIn) * 100) : 0;
+        const srEl = document.getElementById('savings-rate');
+        const srBar = document.getElementById('savings-rate-bar');
+        if (srEl) srEl.innerText = sr.toFixed(1) + '%';
+        if (srBar) srBar.style.width = Math.min(100, sr) + '%';
+
+        // Top merchants by spend in scope.
+        const spend = {};
+        out.forEach(t => { const cp = t.counterparty || 'Unknown'; spend[cp] = (spend[cp] || 0) + (parseFloat(t.amount) || 0); });
+        const topM = Object.entries(spend).map(([name, amount]) => ({ name, amount }))
+            .sort((a, b) => b.amount - a.amount).slice(0, 10);
+        if (analyticsMerchantsChartInstance) analyticsMerchantsChartInstance.destroy();
+        analyticsMerchantsChartInstance = new ApexCharts(document.querySelector('#analyticsMerchantsChart'), {
+            series: [{ name: 'Spent', data: topM.map(m => m.amount) }],
+            chart: { type: 'bar', height: 360, toolbar: { show: false }, background: 'transparent', fontFamily: 'Inter, sans-serif' },
+            colors: ['#c9a84c'],
+            plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '55%' } },
+            dataLabels: { enabled: false },
+            xaxis: { categories: topM.map(m => m.name), labels: { formatter: v => 'KES ' + (v/1000).toFixed(0) + 'k', style: { colors: '#8a92a3' } } },
+            yaxis: { labels: { style: { colors: '#8a92a3' } } },
+            theme: { mode: 'dark' },
+            grid: { borderColor: '#2a2f3a', strokeDashArray: 3 },
+            noData: { text: 'No spending in this month', style: { color: '#8a92a3' } }
+        });
+        analyticsMerchantsChartInstance.render();
+
+        // Reflect the scope on every analytics scope label.
+        const scopeText = (month && month !== 'all') ? formatMonth(month) : 'All time';
+        document.querySelectorAll('.analytics-scope-label').forEach(el => { el.innerText = scopeText; });
+    }
+
+    function renderMomTrends() {
+        const container = document.getElementById('mom-trends-container');
+        const periodLabel = document.getElementById('mom-trend-period');
+        if (!container) return;
+        if (!analyticsData || !analyticsData.mom_pairs || !analyticsData.mom_pairs.length) {
+            container.innerHTML = '<div style="color:var(--text-dim);font-size:13px;">No month-over-month data yet — needs at least two parsed months.</div>';
+            return;
+        }
+        const focusMonth = getAnalyticsFocusMonth();
+        const pair = analyticsData.mom_pairs.find(p => p.curr_month === focusMonth) || analyticsData.mom_pairs[analyticsData.mom_pairs.length - 1];
+        if (periodLabel) periodLabel.innerText = `${formatMonth(pair.prev_month)} → ${formatMonth(pair.curr_month)}`;
+
+        const rows = Object.entries(pair.categories || {})
+            .map(([cat, d]) => ({ cat, ...d }))
+            .filter(r => (r.curr || 0) !== 0 || (r.prev || 0) !== 0)
+            .sort((a, b) => Math.abs(b.delta || 0) - Math.abs(a.delta || 0))
+            .slice(0, 10);
+
+        if (!rows.length) {
+            container.innerHTML = '<div style="color:var(--text-dim);font-size:13px;">No category activity in this period.</div>';
+            return;
+        }
+
+        container.innerHTML = rows.map(r => {
+            const up = (r.delta || 0) > 0;
+            const col = up ? 'var(--red)' : 'var(--green)'; // for spending categories, up = worse
+            // pct_change is null (not a number) whenever the previous month's
+            // spend was 0 — typeof/isFinite must both hold before calling toFixed.
+            const pct = (typeof r.pct_change === 'number' && isFinite(r.pct_change))
+                ? `${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(0)}%`
+                : 'new';
+            return `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;">
+                    <span style="color:var(--text-muted);">${r.cat}</span>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="font-family:'JetBrains Mono';color:var(--text-dim);">${formatMoney(r.prev||0)} → ${formatMoney(r.curr||0)}</span>
+                        <span style="font-family:'JetBrains Mono';font-weight:500;color:${col};min-width:54px;text-align:right;">
+                            <i class="fas ${up ? 'fa-arrow-up' : 'fa-arrow-down'}" style="font-size:10px;margin-right:3px;"></i>${pct}
+                        </span>
+                    </div>
+                </div>`;
+        }).join('');
+    }
+
+    function renderRecommendations() {
+        const container = document.getElementById('recommendations-container');
+        if (!container) return;
+        const focusMonth = getAnalyticsFocusMonth();
+        const recs = (analyticsData && analyticsData.per_month_recs && focusMonth)
+            ? (analyticsData.per_month_recs[focusMonth] || [])
+            : [];
+        if (!recs.length) {
+            container.innerHTML = '<div style="color:var(--text-dim);font-size:13px;">No recommendations for this period.</div>';
+            return;
+        }
+        const iconFor = t => t === 'warning' ? 'fa-triangle-exclamation' : t === 'good' ? 'fa-circle-check' : 'fa-lightbulb';
+        const badgeFor = t => t === 'warning' ? 'badge-red' : t === 'good' ? 'badge-green' : 'badge-gold';
+        container.innerHTML = recs.map(r => `
+            <div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);">
+                <span class="badge ${badgeFor(r.type)}" style="flex-shrink:0;height:26px;width:26px;display:flex;align-items:center;justify-content:center;padding:0;">
+                    <i class="fas ${iconFor(r.type)}"></i>
+                </span>
+                <div>
+                    <div style="font-size:13px;font-weight:500;margin-bottom:3px;">${r.title || ''}</div>
+                    <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px;">${r.detail || ''}</div>
+                    ${r.action ? `<div style="font-size:11.5px;color:var(--blue-light);"><i class="fas fa-arrow-right" style="margin-right:4px;"></i>${r.action}</div>` : ''}
+                </div>
+            </div>`).join('');
+    }
+
+    function renderImprovementPlan() {
+        const container = document.getElementById('improvement-plan-container');
+        if (!container) return;
+        const focusMonth = getAnalyticsFocusMonth();
+        const plan = (analyticsData && analyticsData.per_month_plans && focusMonth)
+            ? (analyticsData.per_month_plans[focusMonth] || [])
+            : [];
+        if (!plan.length) {
+            container.innerHTML = '<div style="color:var(--text-dim);font-size:13px;">No improvement plan available for this period.</div>';
+            return;
+        }
+        container.innerHTML = plan.map(p => {
+            const reducing = (p.change || 0) < 0;
+            return `
+                <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+                        <span style="font-size:13px;font-weight:500;">${p.category}</span>
+                        <span style="font-size:12px;font-family:'JetBrains Mono';color:var(--blue-light);">Target: ${formatMoney(p.next_month_target||0)}</span>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--text-dim);">
+                        Was ${formatMoney(p.curr_month_spent||0)}
+                        <span style="color:${reducing ? 'var(--green)' : 'var(--gold)'};">${reducing ? '↓' : '↑'} ${formatMoney(Math.abs(p.change||0))}</span>
+                        — ${p.rationale || ''}
+                    </div>
+                </div>`;
+        }).join('');
+    }
 
     // ── Render Charts ──
     const renderCharts = (data) => {
@@ -2173,6 +2618,7 @@
         if (files.length) uploadFiles(files);
     };
 
+
     async function uploadFiles(files) {
         showFileList(files);  // keep existing visual list
 
@@ -2189,23 +2635,11 @@
                 statusEl.style.cssText = 'font-size:11px;color:var(--text-dim);padding:4px 14px;';
                 itemsDiv.appendChild(statusEl);
             }
-            statusEl.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Uploading ${file.name}…`;
+            statusEl.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Uploading &amp; parsing ${file.name}… <span style="color:var(--text-dim);">(large statements can take ~20–30s — this is normal, not frozen)</span>`;
 
             try {
                 const buffer = await file.arrayBuffer();
-                const res = await fetch(`/api/upload?filename=${encodeURIComponent(file.name)}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/pdf' },
-                    body: buffer
-                });
-
-                if (!res.ok) {
-                    const err = await res.json().catch(() => ({}));
-                    throw new Error(err.error || `Upload failed (HTTP ${res.status})`);
-                }
-
-                statusEl.innerHTML = `<i class="fas fa-check-circle" style="color:var(--green);"></i> ${file.name} parsed and classified.`;
-                showToast(`${file.name} uploaded and parsed successfully!`, 'success');
+                await uploadSingleFile(file.name, buffer, statusEl);
             } catch (err) {
                 statusEl.innerHTML = `<i class="fas fa-exclamation-circle" style="color:var(--red);"></i> ${file.name}: ${err.message}`;
                 showToast(`Failed to upload ${file.name}: ${err.message}`, 'error');
@@ -2217,6 +2651,135 @@
         // without requiring a manual page refresh.
         await loadData();
         showToast('Dashboard refreshed with new transactions.', 'success');
+    }
+
+    async function uploadSingleFile(filename, buffer, statusEl, password = '') {
+        const url = `/api/upload?filename=${encodeURIComponent(filename)}${password ? '&password=' + encodeURIComponent(password) : ''}`;
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/pdf' },
+            body: buffer
+        });
+
+        const body = await res.json().catch(() => ({}));
+
+        if (res.status === 401 && body.needs_password) {
+            // PDF is password-protected — ask user for password
+            statusEl.innerHTML = `<i class="fas fa-lock" style="color:var(--gold, #f59e0b);"></i> ${filename} is password-protected. Enter password…`;
+            const pwd = await promptForPassword(filename);
+            if (pwd === null) {
+                // User cancelled
+                statusEl.innerHTML = `<i class="fas fa-times-circle" style="color:var(--text-dim);"></i> ${filename}: Upload cancelled.`;
+                return;
+            }
+            statusEl.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Retrying with password…`;
+            return await uploadSingleFile(filename, buffer, statusEl, pwd);
+        }
+
+        if (!res.ok) {
+            throw new Error(body.error || `Upload failed (HTTP ${res.status})`);
+        }
+
+        statusEl.innerHTML = `<i class="fas fa-check-circle" style="color:var(--green);"></i> ${filename} parsed and classified.`;
+        showToast(`${filename} uploaded and parsed successfully!`, 'success');
+    }
+
+    function promptForPassword(filename) {
+        return new Promise((resolve) => {
+            // Create an overlay modal for the password prompt
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `
+                position:fixed;top:0;left:0;width:100%;height:100%;
+                background:rgba(0,0,0,0.75);z-index:9999;
+                display:flex;align-items:center;justify-content:center;
+                backdrop-filter:blur(4px);
+            `;
+            overlay.innerHTML = `
+                <div style="background:var(--surface,#111);border:1px solid var(--border,#333);border-radius:8px;
+                            padding:32px 28px;max-width:420px;width:90%;box-shadow:0 24px 64px rgba(0,0,0,0.6);">
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+                        <i class="fas fa-lock" style="color:var(--gold,#f59e0b);font-size:22px;"></i>
+                        <div>
+                            <div style="font-size:15px;font-weight:600;color:var(--text,#fff);">Password Protected PDF</div>
+                            <div style="font-size:11px;color:var(--text-dim,#888);margin-top:2px;">${filename}</div>
+                        </div>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-dim,#888);margin-bottom:14px;">
+                        This PDF requires a password. Enter it below — it will be remembered for future uploads.
+                    </div>
+                    <input id="pdf-pwd-input" type="password" placeholder="Enter PDF password…"
+                        style="width:100%;box-sizing:border-box;background:var(--surface-2,#1a1a1a);border:1px solid var(--border,#333);
+                               border-radius:4px;padding:10px 12px;color:var(--text,#fff);font-size:13px;outline:none;margin-bottom:16px;">
+                    <div style="display:flex;gap:10px;justify-content:flex-end;">
+                        <button id="pdf-pwd-cancel" style="padding:8px 18px;background:transparent;border:1px solid var(--border,#333);
+                               border-radius:4px;color:var(--text-dim,#888);cursor:pointer;font-size:12px;">Cancel</button>
+                        <button id="pdf-pwd-ok" style="padding:8px 18px;background:var(--blue,#3b82f6);border:none;
+                               border-radius:4px;color:#fff;cursor:pointer;font-size:12px;font-weight:600;">Unlock & Upload</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const input  = overlay.querySelector('#pdf-pwd-input');
+            const okBtn  = overlay.querySelector('#pdf-pwd-ok');
+            const canBtn = overlay.querySelector('#pdf-pwd-cancel');
+
+            const cleanup = () => overlay.remove();
+
+            okBtn.onclick = () => {
+                const val = input.value;
+                cleanup();
+                resolve(val || '');
+            };
+            canBtn.onclick = () => { cleanup(); resolve(null); };
+            overlay.onclick = (e) => { if (e.target === overlay) { cleanup(); resolve(null); } };
+            input.onkeydown = (e) => { if (e.key === 'Enter') okBtn.click(); if (e.key === 'Escape') canBtn.click(); };
+            setTimeout(() => input.focus(), 50);
+        });
+    }
+
+    // Track which locked filenames we've already prompted for this session so a
+    // dismissed/failed prompt doesn't re-pop every time loadData() runs.
+    const _lockedFilesPrompted = new Set();
+
+    // Surface PDFs that were found password-protected outside the upload gate
+    // (e.g. dropped straight into resources/ and picked up at server startup).
+    // Without this, such a file would previously be silently marked "parsed"
+    // with 0 transactions and never retried — see parse_mpesa.py PDFLockedError.
+    async function checkLockedFiles(lockedFiles) {
+        if (!lockedFiles) return;
+        const entries = Object.values(lockedFiles);
+        if (!entries.length) return;
+
+        for (const entry of entries) {
+            const filename = entry.file;
+            if (_lockedFilesPrompted.has(filename)) continue;
+            _lockedFilesPrompted.add(filename);
+
+            showToast(`${filename} is password-protected and was skipped. Enter its password to include it.`, 'error');
+            const pwd = await promptForPassword(filename);
+            if (pwd === null) continue; // user dismissed — will ask again next load
+
+            try {
+                const res = await fetch('/api/unlock-pdf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename, password: pwd })
+                });
+                const body = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    showToast(`${filename} unlocked and parsed successfully!`, 'success');
+                    await loadData();
+                    return; // loadData() re-runs checkLockedFiles for any remaining files
+                } else {
+                    showToast(`${filename}: ${body.error || 'Incorrect password.'}`, 'error');
+                    _lockedFilesPrompted.delete(filename); // allow retry on next load
+                }
+            } catch (err) {
+                showToast(`${filename}: ${err.message}`, 'error');
+                _lockedFilesPrompted.delete(filename);
+            }
+        }
     }
 
     const showFileList = (files) => {
@@ -2235,23 +2798,30 @@
     // ── AI Analysis (handled by ai_engine.js) ──
 
     // ── Print Report ──
-    window.openPrintReport = () => {
+    // Monthly report — scoped to the selected month, with budget vs actual,
+    // category breakdown, month-over-month change, next-month targets, and an
+    // AI advisor commentary generated by Claude. `withAI` controls whether we
+    // wait for the (slower) AI section before opening the print dialog.
+    window.openPrintReport = async (withAI = true) => {
         if (!appData) { alert('No data loaded yet.'); return; }
         const s = appData.combined_summary;
+        const selectedMonth = document.getElementById('budget-month-select')?.value
+            || (Object.keys(s.monthly || {}).sort().pop()) || '';
+        const mo = (s.monthly || {})[selectedMonth] || { money_in: 0, money_out: 0, net: 0 };
 
         document.getElementById('print-date').innerText = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
-        const months = Object.keys(s.monthly || {}).sort();
-        document.getElementById('print-period').innerText = `Period: ${months[0] || '–'} → ${months[months.length-1] || '–'}`;
+        document.getElementById('print-period').innerText = `Month: ${formatMonth(selectedMonth)}`;
 
-        document.getElementById('print-kpi-net').innerText = formatMoney(s.net);
-        document.getElementById('print-kpi-net').style.color = s.net >= 0 ? '#16a34a' : '#dc2626';
-        document.getElementById('print-kpi-in').innerText = formatMoney(s.total_in);
-        document.getElementById('print-kpi-out').innerText = formatMoney(s.total_out);
-        document.getElementById('print-kpi-count').innerText = s.transaction_count.toLocaleString();
+        // Month-scoped KPIs
+        document.getElementById('print-kpi-net').innerText = formatMoney(mo.net || 0);
+        document.getElementById('print-kpi-net').style.color = (mo.net || 0) >= 0 ? '#16a34a' : '#dc2626';
+        document.getElementById('print-kpi-in').innerText = formatMoney(mo.money_in || 0);
+        document.getElementById('print-kpi-out').innerText = formatMoney(mo.money_out || 0);
+        const monthTxCount = (appData.all_transactions || []).filter(t => t.month === selectedMonth).length;
+        document.getElementById('print-kpi-count').innerText = monthTxCount.toLocaleString();
 
-        // Budget table
-        const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
-        const selectedMonth = document.getElementById('budget-month-select')?.value || '';
+        // Budget vs actual (month-scoped)
+        const income = window.parseIncomeInput() || (mo.money_in || 0);
         const spentMonth = spentByMonthCache[selectedMonth] || {};
         const btbody = document.getElementById('print-budget-tbody');
         btbody.innerHTML = '';
@@ -2272,12 +2842,13 @@
             btbody.appendChild(tr);
         });
 
-        // Category table
-        const catOut = s.categories_out || {}, catIn = s.categories_in || {};
+        // Category breakdown (month-scoped from analytics.json)
+        const aMonth = (analyticsData && analyticsData.monthly && analyticsData.monthly[selectedMonth]) || {};
+        const catOut = aMonth.categories_out || {}, catIn = aMonth.categories_in || {};
         const allCats = new Set([...Object.keys(catOut), ...Object.keys(catIn)]);
         const ctbody = document.getElementById('print-cat-tbody');
         ctbody.innerHTML = '';
-        Array.from(allCats).sort().forEach(cat => {
+        Array.from(allCats).sort((a,b)=>(catOut[b]||0)-(catOut[a]||0)).forEach(cat => {
             const out = catOut[cat] || 0, inc = catIn[cat] || 0;
             if (!out && !inc) return;
             const tr = document.createElement('tr');
@@ -2288,6 +2859,73 @@
             `;
             ctbody.appendChild(tr);
         });
+
+        // Month-over-month
+        const momWrap = document.getElementById('print-mom-wrap');
+        const pair = (analyticsData && analyticsData.mom_pairs || []).find(p => p.curr_month === selectedMonth);
+        if (pair) {
+            const rows = Object.entries(pair.categories || {})
+                .map(([c,d]) => ({cat:c, ...d}))
+                .filter(r => (r.curr||0)!==0 || (r.prev||0)!==0)
+                .sort((a,b)=>Math.abs(b.delta||0)-Math.abs(a.delta||0)).slice(0,12);
+            document.getElementById('print-mom-tbody').innerHTML = rows.map(r => `
+                <tr>
+                    <td style="padding:6px 10px;border-bottom:1px solid #f3f4f6;">${r.cat}</td>
+                    <td style="padding:6px 10px;text-align:right;border-bottom:1px solid #f3f4f6;font-family:'JetBrains Mono',monospace;">${formatMoney(r.prev||0)}</td>
+                    <td style="padding:6px 10px;text-align:right;border-bottom:1px solid #f3f4f6;font-family:'JetBrains Mono',monospace;">${formatMoney(r.curr||0)}</td>
+                    <td style="padding:6px 10px;text-align:right;border-bottom:1px solid #f3f4f6;font-family:'JetBrains Mono',monospace;color:${(r.delta||0)>0?'#dc2626':'#16a34a'};">${(r.delta||0)>0?'+':''}${formatMoney(r.delta||0)}</td>
+                </tr>`).join('');
+            momWrap.style.display = rows.length ? 'block' : 'none';
+        } else { momWrap.style.display = 'none'; }
+
+        // Next-month plan
+        const planWrap = document.getElementById('print-plan-wrap');
+        const plan = (analyticsData && analyticsData.per_month_plans || {})[selectedMonth] || [];
+        if (plan.length) {
+            document.getElementById('print-plan-tbody').innerHTML = plan.map(p => `
+                <tr>
+                    <td style="padding:6px 10px;border-bottom:1px solid #f3f4f6;">${p.category}</td>
+                    <td style="padding:6px 10px;text-align:right;border-bottom:1px solid #f3f4f6;font-family:'JetBrains Mono',monospace;">${formatMoney(p.curr_month_spent||0)}</td>
+                    <td style="padding:6px 10px;text-align:right;border-bottom:1px solid #f3f4f6;font-family:'JetBrains Mono',monospace;">${formatMoney(p.next_month_target||0)}</td>
+                    <td style="padding:6px 10px;border-bottom:1px solid #f3f4f6;color:#555;">${p.rationale||''}</td>
+                </tr>`).join('');
+            planWrap.style.display = 'block';
+        } else { planWrap.style.display = 'none'; }
+
+        // AI Advisor commentary (Claude) — optional/awaited
+        const aiWrap = document.getElementById('print-ai-wrap');
+        const overlay = document.getElementById('processing-overlay');
+        if (withAI) {
+            aiWrap.style.display = 'block';
+            const aiBox = document.getElementById('print-ai-commentary');
+            aiBox.innerHTML = '<em style="color:#888;">Generating advisor commentary…</em>';
+            if (overlay) {
+                document.getElementById('processing-msg').innerText = 'Generating your monthly report…';
+                document.getElementById('processing-sub').innerText = 'Claude is analysing your month — this takes ~15s';
+                overlay.style.display = 'flex';
+            }
+            try {
+                const prompt = `Write a concise monthly financial report commentary for ${formatMonth(selectedMonth)}. `
+                    + `Cover: how the month went vs income, the biggest drivers of spending, notable month-over-month changes, `
+                    + `and 3 prioritized action items with concrete KES targets for next month. Use short HTML (<p>, <ul>, <li>, <strong>) only.`;
+                const res = await fetch('/api/chat', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ stream: false, max_tokens: 1400,
+                        messages: [{ role: 'user', content: prompt }] })
+                });
+                const j = await res.json();
+                const text = j?.choices?.[0]?.message?.content || '';
+                aiBox.innerHTML = text
+                    ? text.replace(/```html?/g,'').replace(/```/g,'')
+                    : '<em style="color:#888;">Advisor commentary unavailable (add ANTHROPIC_API_KEY to .env).</em>';
+            } catch (e) {
+                aiBox.innerHTML = `<em style="color:#888;">Advisor commentary unavailable: ${e.message}</em>`;
+            } finally {
+                if (overlay) overlay.style.display = 'none';
+            }
+        } else {
+            aiWrap.style.display = 'none';
+        }
 
         window.print();
     };
@@ -2357,21 +2995,16 @@
         }
     }
 
-    // Fix 1: Make sure a debounced save is never silently lost on refresh/close/tab-switch.
+    // Make sure a debounced save is never silently lost on refresh/close/tab-switch.
+    // NOTE: `keepalive` fetch is capped at 64 KB by browsers, so it silently
+    // dropped the ~13 MB data.json payload — the real safety net is the
+    // visibilitychange flush below (fires on tab-hide, which precedes unload on
+    // modern browsers) plus the 100 ms debounced save after every edit. Here we
+    // just fire a best-effort normal flush without the broken keepalive flag.
     window.addEventListener('beforeunload', () => {
         if (_saveDebounceTimer) {
             clearTimeout(_saveDebounceTimer);
-            // Fire-and-forget synchronous-ish send; fetch keepalive lets the request
-            // continue even as the page is being torn down.
-            if (originalAppData) {
-                originalAppData.combined_summary = computeSummary(originalAppData.all_transactions);
-                fetch('/api/save-data', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(originalAppData),
-                    keepalive: true
-                });
-            }
+            persistAppData();
         }
     });
 
@@ -2419,13 +3052,33 @@
         return { rows, totalAllocated, totalSpent };
     };
 
+    // True when a month has at least one money_in/money_out transaction recorded.
+    const monthHasData = (m) => {
+        const mo = (appData?.combined_summary?.monthly || {})[m];
+        return !!(mo && ((mo.money_in || 0) !== 0 || (mo.money_out || 0) !== 0));
+    };
+
     const populateMonthSelector = (data) => {
         const sel = document.getElementById('budget-month-select');
         if (!sel) return;
-        const months = Object.keys(data.combined_summary.monthly).sort().reverse();
-        sel.innerHTML = months.map(m => `<option value="${m}">${formatMonth(m)} (${m})</option>`).join('');
+        // Always include the current real month so the new month is "drawn up"
+        // and ready for budgeting the moment it begins — before any statement
+        // is uploaded. (Issue #1: rolling monthly function.)
+        const currentMonth = new Date().toISOString().slice(0, 7);
+        const monthsSet = new Set(Object.keys(data.combined_summary.monthly));
+        monthsSet.add(currentMonth);
+        const months = Array.from(monthsSet).sort().reverse();
 
-        // Restore saved month selection
+        const has = (m) => {
+            const mo = data.combined_summary.monthly[m];
+            return !!(mo && ((mo.money_in || 0) !== 0 || (mo.money_out || 0) !== 0));
+        };
+        sel.innerHTML = months.map(m => {
+            const tag = has(m) ? '' : ' — In Progress';
+            return `<option value="${m}">${formatMonth(m)} (${m})${tag}</option>`;
+        }).join('');
+
+        // Default to the newest month (top of the list); restore saved selection if any.
         try {
             const saved = sessionStorage.getItem('findash_budget_month');
             if (saved && months.includes(saved)) sel.value = saved;
@@ -2444,13 +3097,14 @@
         const calculatedIncome = incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
 
         // Fall back to manual input if calculated income is 0
-        const manualIncome = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
+        const manualIncome = window.parseIncomeInput();
         const income = calculatedIncome > 0 ? calculatedIncome : manualIncome;
 
-        // Update the input field to show calculated income
+        // Update the input field to show calculated income (formatted with
+        // separators; skip while the user is actively typing to avoid cursor jump)
         const incomeInput = document.getElementById('monthly-income-input');
-        if (incomeInput && calculatedIncome > 0) {
-            incomeInput.value = calculatedIncome;
+        if (incomeInput && calculatedIncome > 0 && document.activeElement !== incomeInput) {
+            incomeInput.value = calculatedIncome.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
         if (typeof renderLedgerHistory === 'function') renderLedgerHistory();
@@ -2459,8 +3113,10 @@
         const moneyInContainer = document.getElementById('money-in-container');
         if (moneyInContainer) {
             const incomeCatsAll = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds', 'Savings Draw'];
+            const hiddenCats = ['Salary', 'Mpesa In', 'Refunds', 'Savings Draw'];
             moneyInContainer.innerHTML = '';
             incomeCatsAll.forEach(cat => {
+                if (hiddenCats.includes(cat)) return; // Hide these categories
                 const amount = catsByMonth[cat] || 0;
                 const card = document.createElement('div');
                 card.className = 'budget-card';
@@ -2500,6 +3156,15 @@
         if (!container) return;
         container.innerHTML = '';
         const safeId = cat => cat.replace(/[^a-zA-Z0-9]/g, '_');
+
+        // Budget-pace: for the in-progress current month, a category is "ahead of
+        // pace" if the share of its budget already spent exceeds the share of the
+        // month that has elapsed.
+        const _now = new Date();
+        const _curMonthStr = _now.toISOString().slice(0, 7);
+        const _daysInMonth = new Date(_now.getFullYear(), _now.getMonth() + 1, 0).getDate();
+        const monthElapsedFrac = _now.getDate() / _daysInMonth;
+        const paceApplies = (selectedMonth === _curMonthStr);
 
         Object.entries(budgetConfig).forEach(([cat, cfg]) => {
             const pct = parseFloat(cfg.pct) || 0;
@@ -2578,6 +3243,10 @@
                     </span>
                     <span style="font-size:10.5px;color:var(--text-dim);">${barPct.toFixed(0)}% used</span>
                 </div>
+                ${(paceApplies && allocated > 0 && (spent / allocated) > monthElapsedFrac + 0.05) ? `
+                <div style="margin-top:8px;font-size:10.5px;color:var(--gold);display:flex;align-items:center;gap:5px;">
+                    <i class="fas fa-gauge-high"></i> Ahead of pace — ${((spent/allocated)*100).toFixed(0)}% spent, only ${(monthElapsedFrac*100).toFixed(0)}% of the month elapsed
+                </div>` : ''}
             `;
             container.appendChild(div);
         });
@@ -2592,16 +3261,62 @@
         balEl.style.color = netBalance >= 0 ? 'var(--green)' : 'var(--red)';
 
         const banner = document.getElementById('dist-banner');
+
+        // ── Rolling-month context (Issue #1) ──────────────────────────────────
+        // When the selected month has no transactions yet (a freshly drawn-up
+        // month awaiting its statement), show an "In Progress" notice with the
+        // last closed month's surplus/deficit for reference. Strict reset: the
+        // prior balance is shown for awareness only, it does not change limits.
+        const monthly = (appData.combined_summary.monthly) || {};
+        const selectedHasData = !!(monthly[selectedMonth] &&
+            ((monthly[selectedMonth].money_in || 0) !== 0 || (monthly[selectedMonth].money_out || 0) !== 0));
+        if (selectedMonth && !selectedHasData) {
+            // Find the most recent earlier month that has data.
+            const priorMonths = Object.keys(monthly)
+                .filter(m => m < selectedMonth &&
+                    ((monthly[m].money_in || 0) !== 0 || (monthly[m].money_out || 0) !== 0))
+                .sort().reverse();
+            const prev = priorMonths[0];
+            let prevHtml = '';
+            if (prev) {
+                const prevNet = monthly[prev].net || 0;
+                const word = prevNet >= 0 ? 'surplus' : 'deficit';
+                const col = prevNet >= 0 ? 'var(--green)' : 'var(--red)';
+                prevHtml = ` Last closed month (${formatMonth(prev)}) ended with a <strong style="color:${col};">${word} of ${formatMoney(Math.abs(prevNet))}</strong>.`;
+            }
+            banner.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:0;font-size:13px;font-weight:300;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.25);color:var(--blue-light);margin-top:14px;';
+            banner.innerHTML = `<i class="fas fa-hourglass-half" style="font-size:16px;"></i> <strong>${formatMonth(selectedMonth)} is in progress</strong> — budget drawn up and awaiting your statement upload or manual entries.${prevHtml}`;
+            return;
+        }
+
+        // ── In-progress pace / "safe to spend per day" (Issue #3 improvement) ──
+        // When viewing the current real month, show how much is safe to spend per
+        // remaining day and whether spending is ahead of the month's elapsed pace.
+        const currentRealMonth = new Date().toISOString().slice(0, 7);
+        let paceHtml = '';
+        if (selectedMonth === currentRealMonth && income > 0) {
+            const now = new Date();
+            const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+            const daysLeft = Math.max(1, daysInMonth - now.getDate() + 1); // includes today
+            const perDay = Math.max(0, (income - totalSpent) / daysLeft);
+            const monthElapsedPct = (now.getDate() / daysInMonth) * 100;
+            const spentPct = (totalSpent / income) * 100;
+            const onPace = spentPct <= monthElapsedPct + 5;
+            const col = netBalance < 0 ? 'var(--red)' : onPace ? 'var(--green)' : 'var(--gold)';
+            const verdict = netBalance < 0 ? 'over budget' : onPace ? 'on pace' : 'spending fast';
+            paceHtml = ` <span style="color:${col};font-weight:400;">· ${daysLeft} day${daysLeft !== 1 ? 's' : ''} left — safe to spend <strong>${formatMoney(perDay)}/day</strong> (${verdict})</span>`;
+        }
+
         if (income > 0) {
             banner.style.display = 'flex';
             banner.style.alignItems = 'center';
             banner.style.gap = '8px';
             if (netBalance >= 0) {
                 banner.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:0;font-size:13px;font-weight:300;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:var(--green);margin-top:14px;';
-                banner.innerHTML = `<i class="fas fa-check-circle" style="font-size:16px;"></i> You are within budget! <strong>${formatMoney(netBalance)}</strong> remains from your <strong>${formatMoney(income)}</strong> income after <strong>${formatMoney(totalSpent)}</strong> in expenses.`;
+                banner.innerHTML = `<i class="fas fa-check-circle" style="font-size:16px;"></i> You are within budget! <strong>${formatMoney(netBalance)}</strong> remains from your <strong>${formatMoney(income)}</strong> income after <strong>${formatMoney(totalSpent)}</strong> in expenses.${paceHtml}`;
             } else {
                 banner.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:0;font-size:13px;font-weight:300;background:var(--red-dim);border:1px solid rgba(239,68,68,0.25);color:var(--red);margin-top:14px;';
-                banner.innerHTML = `<i class="fas fa-triangle-exclamation" style="font-size:16px;"></i> <strong>Spending exceeds income by ${formatMoney(Math.abs(netBalance))}.</strong> Your actual spend of <strong>${formatMoney(totalSpent)}</strong> is more than your income of <strong>${formatMoney(income)}</strong>.`;
+                banner.innerHTML = `<i class="fas fa-triangle-exclamation" style="font-size:16px;"></i> <strong>Spending exceeds income by ${formatMoney(Math.abs(netBalance))}.</strong> Your actual spend of <strong>${formatMoney(totalSpent)}</strong> is more than your income of <strong>${formatMoney(income)}</strong>.${paceHtml}`;
             }
         } else {
             banner.style.display = 'none';
@@ -2833,7 +3548,7 @@ const initCategoryRules = (rawBudgets) => {
             const pct = input ? parseFloat(input.value) || 0 : (budgetConfig[cat].pct || 0);
             cfg[cat] = { pct, limit: budgetConfig[cat].limit || 0 };
         });
-        const income = parseFloat(document.getElementById('monthly-income-input')?.value) || 0;
+        const income = window.parseIncomeInput();
 
         // Bug B fix: Fetch current budgets.json and merge to preserve category_rules
         const budRes = await fetch('budgets.json');
@@ -2917,9 +3632,13 @@ const initCategoryRules = (rawBudgets) => {
                 s.categories_out[tx.category] = Math.round(((s.categories_out[tx.category] || 0) + tx.amount) * 100) / 100;
                 merchants[tx.counterparty] = Math.round(((merchants[tx.counterparty] || 0) + tx.amount) * 100) / 100;
             }
-            if (!s.monthly[tx.month]) s.monthly[tx.month] = { money_in: 0, money_out: 0, net: 0 };
-            s.monthly[tx.month][tx.flow] = Math.round(((s.monthly[tx.month][tx.flow] || 0) + tx.amount) * 100) / 100;
-            s.monthly[tx.month].net = Math.round((s.monthly[tx.month].net + (tx.flow === 'money_in' ? tx.amount : -tx.amount)) * 100) / 100;
+            // Only money_in / money_out affect monthly totals. Guard against
+            // 'neutral' (zero-amount) rows creating a stray s.monthly[m].neutral key.
+            if (tx.flow === 'money_in' || tx.flow === 'money_out') {
+                if (!s.monthly[tx.month]) s.monthly[tx.month] = { money_in: 0, money_out: 0, net: 0 };
+                s.monthly[tx.month][tx.flow] = Math.round(((s.monthly[tx.month][tx.flow] || 0) + tx.amount) * 100) / 100;
+                s.monthly[tx.month].net = Math.round((s.monthly[tx.month].net + (tx.flow === 'money_in' ? tx.amount : -tx.amount)) * 100) / 100;
+            }
         });
         s.top_merchants = Object.entries(merchants).map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount).slice(0, 10);
         return s;
@@ -2988,15 +3707,27 @@ const initCategoryRules = (rawBudgets) => {
     // ══════════════════════
     window.loadData = async () => {
         try {
-            const [dataRes, budgetsRes] = await Promise.all([
+            const [dataRes, budgetsRes, analyticsRes] = await Promise.all([
                 fetch('data.json'),
-                fetch('budgets.json').catch(() => null)
+                fetch('budgets.json').catch(() => null),
+                fetch('analytics.json').catch(() => null)
             ]);
 
-            if (!dataRes.ok) throw new Error('data.json not found');
+            if (!dataRes.ok) {
+                // First-run wizard
+                document.getElementById('global-loader').style.display = 'none';
+                switchTab('tab-upload', document.getElementById('nav-upload'));
+                showToast("Welcome to FinDash Pro! Please upload an M-PESA statement to begin.", "info");
+                return;
+            }
             const data = await dataRes.json();
             originalAppData = data;
             appData = data;
+
+            // analytics.json carries server-computed signals (month-over-month
+            // deltas, rule-based recommendations, next-month improvement plan)
+            // that previously sat unused — the Analytics tab now surfaces them.
+            analyticsData = (analyticsRes && analyticsRes.ok) ? await analyticsRes.json() : null;
 
             let budgets = {};
             if (budgetsRes && budgetsRes.ok) {
@@ -3071,6 +3802,7 @@ const initCategoryRules = (rawBudgets) => {
                 const incomeEl = document.getElementById('monthly-income-input');
                 if (savedIncome && incomeEl && !incomeEl.value) {
                     incomeEl.value = savedIncome;
+                    formatIncomeInput();
                     recalculateDistribution();
                 }
             } catch(e) {}
@@ -3088,6 +3820,11 @@ const initCategoryRules = (rawBudgets) => {
             setTimeout(() => {
                 renderAnalytics(effectiveData);
             }, 50);
+
+            // Surface any PDFs that were found locked (e.g. dropped straight into
+            // resources/ instead of going through the upload gate) so they aren't
+            // silently skipped forever — see Issue: locked-PDF-at-startup.
+            checkLockedFiles(data.locked_files);
 
         } catch (err) {
             const loader = document.getElementById('global-loader');
@@ -3541,7 +4278,12 @@ const initCategoryRules = (rawBudgets) => {
     function renderLedgerHistory() {
         const thead = document.getElementById('ledger-history-head');
         const tbody = document.getElementById('ledger-history-body');
-        const months = Object.keys(spentByMonthCache).sort();
+        // Always include the current real month so it's visible (all zeros)
+        // the moment it starts, consistent with the rolling-month budget
+        // selector — not just once the first transaction lands.
+        const monthsSet = new Set(Object.keys(spentByMonthCache));
+        monthsSet.add(new Date().toISOString().slice(0, 7));
+        const months = Array.from(monthsSet).sort();
         if (months.length === 0) return;
         
         // Find all unique categories used across all months or defined in budgets
@@ -3604,6 +4346,28 @@ const initCategoryRules = (rawBudgets) => {
             `;
         }, 1200);
 
+        // Reconciliation: parsed totals vs each statement's own printed TOTAL.
+        setTimeout(() => {
+            const recon = (originalAppData || appData).reconciliation || {};
+            const files = Object.values(recon);
+            if (!files.length) return; // populates on next parse/upload
+            const withStated = files.filter(r => r.ok !== null && r.ok !== undefined);
+            const mismatches = withStated.filter(r => r.ok === false);
+            if (mismatches.length === 0 && withStated.length > 0) {
+                container.innerHTML += `
+                    <div class="verify-item">
+                        <div class="verify-icon ok"><i class="fas fa-shield-check"></i></div>
+                        <div class="verify-text"><strong>${withStated.length}</strong> statement${withStated.length!==1?'s':''} reconciled <strong style="color:var(--green);">to the cent</strong> against the printed M-PESA TOTAL — no transactions missing.</div>
+                    </div>`;
+            } else if (mismatches.length > 0) {
+                container.innerHTML += `
+                    <div class="verify-item">
+                        <div class="verify-icon warn"><i class="fas fa-triangle-exclamation"></i></div>
+                        <div class="verify-text"><strong style="color:var(--red);">${mismatches.length}</strong> statement(s) did NOT reconcile to the printed TOTAL — some rows may be missing: ${mismatches.map(m=>m.file).join(', ')}</div>
+                    </div>`;
+            }
+        }, 1500);
+
         setTimeout(() => {
             const reviewCount = pendingClarifications.length;
             if (reviewCount > 0) {
@@ -3630,6 +4394,26 @@ const initCategoryRules = (rawBudgets) => {
         }, 1900);
     }
 
+    // ── Month-rollover self-check ──────────────────────────────────────────
+    // populateMonthSelector/renderLedgerHistory compute "what month is it" via
+    // new Date() each time they run, but they only run on explicit triggers
+    // (data load, month-selector change). A browser tab left open across a
+    // month boundary (open since June 30, still open July 1) would otherwise
+    // never re-evaluate this and keep showing the closed month as "In
+    // Progress" indefinitely. Poll cheaply (string compare) and refresh the
+    // month-dependent UI the moment the real month changes.
+    let _lastKnownMonth = new Date().toISOString().slice(0, 7);
+    setInterval(() => {
+        const nowMonth = new Date().toISOString().slice(0, 7);
+        if (nowMonth === _lastKnownMonth) return;
+        _lastKnownMonth = nowMonth;
+        if (!originalAppData) return;
+        populateMonthSelector(originalAppData);
+        if (typeof recalculateDistribution === 'function') recalculateDistribution();
+        if (typeof renderLedgerHistory === 'function') renderLedgerHistory();
+        showToast(`New month started — ${formatMonth(nowMonth)} is now in progress.`, 'success');
+    }, 60000);
+
     // ── Boot ──
     window.addEventListener('DOMContentLoaded', () => {
         loadData();
@@ -3642,6 +4426,6 @@ const initCategoryRules = (rawBudgets) => {
         } catch(e) {}
     });
 </script>
-<script src="ai_engine.js?v=8"></script>
+<script src="ai_engine.js?v=9"></script>
 </body>
 </html>

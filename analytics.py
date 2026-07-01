@@ -11,9 +11,15 @@ from collections import defaultdict
 
 _MONTH_RE = re.compile(r'^\d{4}-\d{2}$')
 
-DATA_PATH      = os.path.join(os.path.dirname(__file__), 'data.json')
-BUDGETS_PATH   = os.path.join(os.path.dirname(__file__), 'budgets.json')
-ANALYTICS_PATH = os.path.join(os.path.dirname(__file__), 'analytics.json')
+# Paths resolved at call time so the module works inside a PyInstaller bundle.
+# server.py calls main(work_dir=...) to point at the user's data folder.
+def _resolve_paths(work_dir: str = None):
+    base = work_dir or os.getcwd()
+    return (
+        os.path.join(base, 'data.json'),
+        os.path.join(base, 'budgets.json'),
+        os.path.join(base, 'analytics.json'),
+    )
 
 
 # ─────────────────────────────────────────────
@@ -333,11 +339,13 @@ def generate_improvement_plan(monthly, budget_config, monthly_income_kes, select
 # ─────────────────────────────────────────────
 # MAIN
 # ─────────────────────────────────────────────
-def main():
+def main(work_dir: str = None):
+    DATA_PATH, BUDGETS_PATH, ANALYTICS_PATH = _resolve_paths(work_dir)
+
     # Load data
     if not os.path.exists(DATA_PATH):
         print(f"[SKIP] data.json not found at {DATA_PATH}. Run parse_mpesa.py first.")
-        sys.exit(0)
+        return  # Don't sys.exit — server.py must keep running
 
     with open(DATA_PATH, 'r', encoding='utf-8') as f:
         data = json.load(f)

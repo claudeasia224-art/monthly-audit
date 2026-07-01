@@ -1,5 +1,10 @@
 {
   "dependencies": {
-    "jsdom": "^29.1.1"
+    "@fontsource/inter": "^5.2.8",
+    "@fontsource/jetbrains-mono": "^5.2.8",
+    "@fortawesome/fontawesome-free": "^7.3.0",
+    "apexcharts": "^5.15.2",
+    "jsdom": "^29.1.1",
+    "xlsx": "^0.18.5"
   }
 }
