@@ -18,7 +18,7 @@ class SmsReceiver : BroadcastReceiver() {
                 val sender = sms.displayOriginatingAddress ?: continue
                 val body = sms.displayMessageBody ?: continue
 
-                if (sender.contains("MPESA", ignoreCase = true)) {
+                if (sender.contains("MPESA", ignoreCase = true) || sender.contains("M-PESA", ignoreCase = true)) {
                     val transaction = MpesaParser.parseMessage(body)
                     if (transaction != null) {
                         val app = context.applicationContext as FinDashApp

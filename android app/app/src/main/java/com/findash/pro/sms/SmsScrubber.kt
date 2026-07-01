@@ -17,8 +17,8 @@ class SmsScrubber(private val context: Context) {
             val cursor = context.contentResolver.query(
                 uri,
                 arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY),
-                "${Telephony.Sms.ADDRESS} LIKE ?",
-                arrayOf("%MPESA%"),
+                "${Telephony.Sms.ADDRESS} LIKE ? OR ${Telephony.Sms.ADDRESS} LIKE ?",
+                arrayOf("%MPESA%", "%M-PESA%"),
                 "${Telephony.Sms.DATE} ASC"
             )
 
@@ -35,7 +35,7 @@ class SmsScrubber(private val context: Context) {
                     val address = c.getString(addressIdx)
                     val body = c.getString(bodyIdx)
                     
-                    if (address.contains("MPESA", ignoreCase = true)) {
+                    if (address.contains("MPESA", ignoreCase = true) || address.contains("M-PESA", ignoreCase = true)) {
                         val tx = MpesaParser.parseMessage(body)
                         if (tx != null) {
                             transactions.add(tx)

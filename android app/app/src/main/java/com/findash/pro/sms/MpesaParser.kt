@@ -6,12 +6,12 @@ import java.util.Locale
 
 object MpesaParser {
 
-    private val receivedRegex = """(?i)^([A-Z0-9]+)\s+confirmed\.?\s+You have received Ksh\s*([0-9,.]+)\s+from\s+(.*?)\s+on\s+(\d{1,2}/\d{1,2}/\d{2,4})\s+at\s+(\d{1,2}:\d{2}\s*[a-zA-Z]+)\.?\s+New M-PESA balance is Ksh\s*([0-9,.]+).*""".toRegex()
-    private val sentRegex = """(?i)^([A-Z0-9]+)\s+confirmed\.?\s+Ksh\s*([0-9,.]+)\s+sent to\s+(.*?)\s+on\s+(\d{1,2}/\d{1,2}/\d{2,4})\s+at\s+(\d{1,2}:\d{2}\s*[a-zA-Z]+)\.?\s+New M-PESA balance is Ksh\s*([0-9,.]+).*""".toRegex()
-    private val paybillRegex = """(?i)^([A-Z0-9]+)\s+confirmed\.?\s+Ksh\s*([0-9,.]+)\s+paid to\s+(.*?)(?:\.\s*for account|\s+for account)\s+(.*?)\s+on\s+(\d{1,2}/\d{1,2}/\d{2,4})\s+at\s+(\d{1,2}:\d{2}\s*[a-zA-Z]+)\.?\s+New M-PESA balance is Ksh\s*([0-9,.]+).*""".toRegex()
-    private val tillRegex = """(?i)^([A-Z0-9]+)\s+confirmed\.?\s+Ksh\s*([0-9,.]+)\s+paid to\s+(.*?)\s+on\s+(\d{1,2}/\d{1,2}/\d{2,4})\s+at\s+(\d{1,2}:\d{2}\s*[a-zA-Z]+)\.?\s+New M-PESA balance is Ksh\s*([0-9,.]+).*""".toRegex()
-    private val withdrawRegex = """(?i)^([A-Z0-9]+)\s+confirmed\.?\s+You have withdrawn Ksh\s*([0-9,.]+)\s+from\s+(.*?)\s+on\s+(\d{1,2}/\d{1,2}/\d{2,4})\s+at\s+(\d{1,2}:\d{2}\s*[a-zA-Z]+)\.?\s+New M-PESA balance is Ksh\s*([0-9,.]+).*""".toRegex()
-    private val airtimeRegex = """(?i)^([A-Z0-9]+)\s+confirmed\.?\s+You bought Ksh\s*([0-9,.]+)\s+of airtime on\s+(\d{1,2}/\d{1,2}/\d{2,4})\s+at\s+(\d{1,2}:\d{2}\s*[a-zA-Z]+)\.?\s+New M-PESA balance is Ksh\s*([0-9,.]+).*""".toRegex()
+    private val receivedRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You have received Ksh\s*([0-9,.]+)\s+from\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
+    private val sentRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([0-9,.]+)\s+sent to\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
+    private val paybillRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([0-9,.]+)\s+paid to\s+(.*?)(?:\.\s*for account|\s+for account)\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
+    private val tillRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([0-9,.]+)\s+paid to\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
+    private val withdrawRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You have withdrawn Ksh\s*([0-9,.]+)\s+from\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
+    private val airtimeRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You bought Ksh\s*([0-9,.]+)\s+of airtime on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
 
     private val inputDateFmt = SimpleDateFormat("d/M/yy", Locale.US)
     private val outputDateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
