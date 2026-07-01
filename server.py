@@ -966,6 +966,32 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 if __name__ == '__main__':
     os.chdir(WORK_DIR)
 
+    # ── Single Instance Lock (checked FIRST, before any parsing/analytics) ────
+    # The lock port is derived from WORK_DIR so that two DIFFERENT installs
+    # (e.g. one run from source, another a packaged .exe copy, each with its
+    # own data.json) never collide -- only a second launch of the SAME
+    # install (same WORK_DIR) is blocked, and it can find that install's own
+    # .port file to redirect to. Checking this before parse/analytics means a
+    # redundant relaunch exits immediately instead of burning several seconds
+    # re-processing thousands of transactions first.
+    import socket
+    import signal
+    import hashlib
+
+    _lock_port = 28000 + (int(hashlib.md5(os.path.abspath(WORK_DIR).encode('utf-8')).hexdigest(), 16) % 1000)
+    lock_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        lock_socket.bind(('127.0.0.1', _lock_port))
+    except socket.error:
+        print("[INIT] FinDash Pro is already running from this folder.")
+        try:
+            with open(os.path.join(WORK_DIR, '.port'), 'r') as f:
+                active_port = int(f.read().strip())
+            webbrowser.open(f"http://localhost:{active_port}")
+        except Exception:
+            pass
+        sys.exit(0)
+
     # ── Ensure required directories and files exist ────────────────────────────
     os.makedirs(os.path.join(WORK_DIR, 'resources'), exist_ok=True)
 
@@ -1012,23 +1038,6 @@ if __name__ == '__main__':
         cleanup_workdir(WORK_DIR)
     except Exception as e:
         print(f"[WARN] Cleanup had an issue: {e}")
-
-    # ── Single Instance Lock & Port Fallback ──────────────────────────────────
-    import socket
-    import signal
-    
-    lock_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        lock_socket.bind(('127.0.0.1', 28000))
-    except socket.error:
-        print("[INIT] FinDash Pro is already running.")
-        try:
-            with open(os.path.join(WORK_DIR, '.port'), 'r') as f:
-                active_port = int(f.read().strip())
-            webbrowser.open(f"http://localhost:{active_port}")
-        except Exception:
-            pass
-        sys.exit(0)
 
     # Find an available port starting at PORT (8000)
     bound_port = PORT
