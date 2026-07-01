@@ -25,30 +25,50 @@ fun SettingsScreen(navController: NavController) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
         Spacer(modifier = Modifier.height(24.dp))
         
-        OutlinedTextField(
-            value = ipPort,
-            onValueChange = { 
-                ipPort = it
-                prefs.edit().putString("sync_ip_port", it).apply()
-            },
-            label = { Text("LAN Sync IP & Port (e.g., 192.168.1.5:8000)") },
-            modifier = Modifier.fillMaxWidth()
-        )
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = ipPort,
+                onValueChange = { 
+                    ipPort = it
+                    prefs.edit().putString("sync_ip_port", it).apply()
+                },
+                label = { Text("LAN Sync IP & Port") },
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = {
+                    ipPort = ""
+                    prefs.edit().remove("sync_ip_port").apply()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+            ) {
+                Text("Delink")
+            }
+        }
         
         Spacer(modifier = Modifier.height(32.dp))
         
-        Button(
-            onClick = {
-                val syncRequest = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).build()
-                WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                    "SyncTransactionsWork",
-                    ExistingPeriodicWorkPolicy.KEEP,
-                    syncRequest
-                )
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Enable Background Auto-Sync")
+        var isBgSyncEnabled by remember { mutableStateOf(prefs.getBoolean("bg_sync_enabled", false)) }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Enable Background Auto-Sync", style = MaterialTheme.typography.bodyLarge)
+            Switch(
+                checked = isBgSyncEnabled,
+                onCheckedChange = { checked ->
+                    isBgSyncEnabled = checked
+                    prefs.edit().putBoolean("bg_sync_enabled", checked).apply()
+                    if (checked) {
+                        val syncRequest = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).build()
+                        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                            "SyncTransactionsWork",
+                            ExistingPeriodicWorkPolicy.KEEP,
+                            syncRequest
+                        )
+                    } else {
+                        WorkManager.getInstance(context).cancelUniqueWork("SyncTransactionsWork")
+                    }
+                }
+            )
         }
         
         Spacer(modifier = Modifier.height(16.dp))
