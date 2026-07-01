@@ -725,37 +725,44 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     pass
 
         elif self.path == '/api/save-data':
-            content_length = int(self.headers.get('Content-Length', 0))
-            if content_length == 0:
-                self.send_response(400)
-                self.end_headers()
-                return
-
-            post_data = self.rfile.read(content_length)
-            
+            # read INSIDE try so a read failure still yields a response, never a
+            # bare connection reset (which the browser's fetch() sees as a
+            # network error and reports as "changes not saving").
             try:
+                content_length = int(self.headers.get('Content-Length', 0))
+                if content_length == 0:
+                    self.send_response(400); self.end_headers(); return
+                post_data = self.rfile.read(content_length)
                 payload = json.loads(post_data.decode('utf-8'))
                 data_path = os.path.join(WORK_DIR, 'data.json')
                 # Shared helper: retries on OneDrive/AV locks, never leaves temp litter.
                 parse_mpesa._atomic_write_json(payload, data_path)
 
+                # Respond AND FLUSH immediately — previously the 200 was written
+                # but then run_analytics() ran synchronously for ~1.5s (13k txns)
+                # before the handler returned, so the buffered response wasn't
+                # delivered in time and the client got an empty reply (HTTP 000),
+                # making every edit look unsaved. Flush first, then rebuild
+                # analytics OFF the request path in a background thread.
+                body = json.dumps({"status": "success"}).encode('utf-8')
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
-                self.wfile.write(json.dumps({"status": "success"}).encode('utf-8'))
+                self.wfile.write(body)
+                self.wfile.flush()
                 n_tx = len(payload.get('all_transactions', []))
                 print(f"[API] Saved updated data.json ({n_tx} transactions)")
-                try:
-                    run_analytics()
-                    print(f"[API] analytics.json rebuilt after save-data")
-                except Exception as ae:
-                    print(f"[WARN] Could not rebuild analytics: {ae}")
-                    
+                threading.Thread(target=run_analytics, daemon=True).start()
+
             except json.JSONDecodeError:
-                self.send_response(400)
-                self.send_header('Content-Type', 'application/json')
-                self.end_headers()
-                self.wfile.write(json.dumps({"error": "Invalid JSON"}).encode('utf-8'))
+                try:
+                    self.send_response(400)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": "Invalid JSON"}).encode('utf-8'))
+                except Exception:
+                    pass
             except BaseException as e:
                 print(f"[API] save-data failed: {e}")
                 try:

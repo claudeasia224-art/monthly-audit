@@ -3038,7 +3038,11 @@
     // keyed by normalized variant -> normalized canonical name.
     const CATEGORY_ALIASES = {
         'foodandshopping': 'foodandshopping',
-        'transfercharge':  'transferandpaymentcharges',
+        // Legacy "Transfer Charge" / "Transfer and Payment Charges" transaction
+        // categories are the same thing as the "Bank and M-Pesa Charges" budget
+        // line — route them there so those fees show on the right budget card.
+        'transfercharge':               'bankandmpesacharges',
+        'transferandpaymentcharges':    'bankandmpesacharges',
     };
 
     const matchCategoryToBudget = (rawCat) => {
