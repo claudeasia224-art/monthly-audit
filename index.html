@@ -3391,14 +3391,20 @@
 
     const getTotalPct = () => Object.values(budgetConfig).reduce((s, v) => s + (parseFloat(v.pct) || 0), 0);
 
+    // Money-in categories that count as budgetable income. Loans and
+    // Overdrafts (borrowed) and Savings Draw (own savings) are money_in
+    // flows but deliberately excluded from income.
+    const INCOME_BASIS_CATS = ['Salary', 'Mpesa In', 'Refunds', 'Income'];
+
     window.recalculateDistribution = () => {
         const selectedMonth = document.getElementById('budget-month-select')?.value || '';
         const spentThisMonth = spentByMonthCache[selectedMonth] || {};
 
-        // Calculate income from dynamically detected Money In categories
+        // Calculate income from true earnings only: borrowed money
+        // (Loans and Overdrafts) and own-savings withdrawals (Savings Draw)
+        // arrive as money_in but are not budgetable income.
         const catsByMonth = (appData.combined_summary.categories_in_by_month || {})[selectedMonth] || {};
-        const incomeCats = Object.keys(catsByMonth);
-        const calculatedIncome = incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
+        const calculatedIncome = INCOME_BASIS_CATS.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
 
         // Fall back to calculated input if manual income is not set
         const manualIncome = window.parseIncomeInput();
@@ -3952,8 +3958,7 @@ const initCategoryRules = (rawBudgets) => {
 
     function getMonthlyIncome(month) {
         const catsByMonth = (appData.combined_summary.categories_in_by_month || {})[month] || {};
-        const incomeCats = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds'];
-        return incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
+        return INCOME_BASIS_CATS.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
     }
 
     const LOAN_REPAYMENT_CATEGORY = 'Loan Repayment';
@@ -4058,6 +4063,12 @@ const initCategoryRules = (rawBudgets) => {
 
             // Always set originalAppData to full dataset first
             originalAppData = data;
+
+            // The backend summary lacks categories_in_by_month (per-month
+            // money-in breakdown) which the budget tab's income calc and
+            // Money In cards depend on — rebuild the summary client-side so
+            // every load path (including the default "All years") has it.
+            data.combined_summary = computeSummary(data.all_transactions);
 
             // Apply year filter if not 'All'
             let effectiveData = data;
