@@ -6,8 +6,8 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,8 +24,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.findash.pro.FinDashApp
 import com.findash.pro.sms.SmsScrubber
+import com.findash.pro.sync.SyncWorker
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,12 +38,17 @@ fun DashboardScreen(navController: NavController) {
     val context = LocalContext.current
     val app = context.applicationContext as FinDashApp
     val dao = app.database.transactionDao()
-    
+    val prefs = context.getSharedPreferences("findash_prefs", Context.MODE_PRIVATE)
+
     val txCount by dao.getTransactionCount().collectAsState(initial = 0)
     val unsyncedCount by dao.getUnsyncedCount().collectAsState(initial = 0)
-    
+
     val coroutineScope = rememberCoroutineScope()
     var isScrubbing by remember { mutableStateOf(false) }
+    var isSyncing by remember { mutableStateOf(false) }
+
+    // Determine if a desktop has been linked via QR
+    val linkedIpPort = remember { mutableStateOf(prefs.getString("sync_ip_port", null)) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -52,7 +62,7 @@ fun DashboardScreen(navController: NavController) {
                     Toast.makeText(context, "Scrubbed $count new transactions", Toast.LENGTH_SHORT).show()
                 }
             } else {
-                Toast.makeText(context, "Permissions required", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "SMS permissions required", Toast.LENGTH_SHORT).show()
             }
         }
     )
@@ -64,7 +74,7 @@ fun DashboardScreen(navController: NavController) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.height(24.dp))
-        
+
         Text(
             text = "FinDash Pro",
             style = MaterialTheme.typography.headlineLarge,
@@ -78,10 +88,10 @@ fun DashboardScreen(navController: NavController) {
             fontWeight = FontWeight.Light,
             modifier = Modifier.padding(top = 4.dp)
         )
-        
-        Spacer(modifier = Modifier.height(48.dp))
-        
-        // Primary Stat Card
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // ── Primary Stat Card ───────────────────────────────────────────────
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -108,14 +118,25 @@ fun DashboardScreen(navController: NavController) {
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Light
                 )
-                
+
                 Divider(
                     modifier = Modifier.padding(vertical = 24.dp).fillMaxWidth(0.6f),
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
                 )
-                
+
+                // Sync status indicator
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val statusColor = if (unsyncedCount > 0) MaterialTheme.colorScheme.secondary else Color(0xFF22C55E)
+                    val (statusColor, statusText) = when {
+                        unsyncedCount > 0 -> Pair(
+                            MaterialTheme.colorScheme.secondary,
+                            "$unsyncedCount Pending Sync"
+                        )
+                        txCount == 0 -> Pair(
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                            "No transactions yet"
+                        )
+                        else -> Pair(Color(0xFF22C55E), "All Synced ✓")
+                    }
                     Box(
                         modifier = Modifier
                             .size(8.dp)
@@ -123,16 +144,29 @@ fun DashboardScreen(navController: NavController) {
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (unsyncedCount > 0) "$unsyncedCount Pending Sync" else "All Synced",
+                        text = statusText,
                         style = MaterialTheme.typography.bodyLarge,
                         color = statusColor
                     )
                 }
+
+                // Desktop link status
+                Spacer(modifier = Modifier.height(12.dp))
+                val currentIpPort = linkedIpPort.value
+                val (linkColor, linkText) = if (currentIpPort != null)
+                    Pair(Color(0xFF22C55E), "Desktop: $currentIpPort")
+                else
+                    Pair(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), "Desktop: Not linked (scan QR)")
+                Text(
+                    text = linkText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = linkColor
+                )
             }
         }
-        
+
         val transactions by dao.getAllTransactions().collectAsState(initial = emptyList())
-        
+
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(vertical = 16.dp)
@@ -145,17 +179,42 @@ fun DashboardScreen(navController: NavController) {
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(text = tx.receiptNo, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(text = "Ksh ${if (tx.paidIn > 0.0) tx.paidIn else tx.withdrawn}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = tx.receiptNo,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "Ksh ${if (tx.paidIn > 0.0) tx.paidIn else tx.withdrawn}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (tx.paidIn > 0) Color(0xFF22C55E) else MaterialTheme.colorScheme.primary
+                            )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = tx.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                text = tx.details,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (!tx.isSynced) {
+                                Text(
+                                    text = "pending",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
-        
-        // Actions
+
+        // ── Action buttons ──────────────────────────────────────────────────
+
+        // Scrub Inbox
         Button(
             onClick = {
                 val hasSmsPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
@@ -170,34 +229,86 @@ fun DashboardScreen(navController: NavController) {
                     permissionLauncher.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS))
                 }
             },
-            enabled = !isScrubbing,
+            enabled = !isScrubbing && !isSyncing,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
-            Text(if (isScrubbing) "Scrubbing..." else "Scrub Inbox Now", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(if (isScrubbing) "Scrubbing…" else "Scrub Inbox Now", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        OutlinedButton(
-            onClick = { navController.navigate("scan_qr") },
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // ── Sync Now button (enqueues SyncWorker immediately) ───────────────
+        Button(
+            onClick = {
+                isSyncing = true
+                val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>().build()
+                val workManager = WorkManager.getInstance(context)
+                workManager.enqueueUniqueWork(
+                    "ManualSyncWork",
+                    ExistingWorkPolicy.REPLACE,
+                    syncRequest
+                )
+                // Observe the one-time work to report result
+                workManager.getWorkInfoByIdLiveData(syncRequest.id).observeForever { info ->
+                    if (info != null && info.state.isFinished) {
+                        isSyncing = false
+                        val msg = when (info.state) {
+                            WorkInfo.State.SUCCEEDED -> "Sync complete ✓"
+                            WorkInfo.State.FAILED    -> "Sync failed — check desktop is running & on same Wi-Fi"
+                            else                     -> "Sync cancelled"
+                        }
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+            },
+            enabled = !isSyncing && !isScrubbing && unsyncedCount > 0,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
         ) {
-            Text("Scan Desktop QR Code", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(
+                text = if (isSyncing) "Syncing…" else if (unsyncedCount > 0) "Sync Now ($unsyncedCount pending)" else "Sync Now",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp
+            )
         }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Scan QR
+        OutlinedButton(
+            onClick = {
+                navController.navigate("scan_qr")
+                // Refresh linked IP after returning from scan
+                linkedIpPort.value = prefs.getString("sync_ip_port", null)
+            },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+        ) {
+            Text(
+                text = if (linkedIpPort.value != null) "Re-scan Desktop QR Code" else "Scan Desktop QR Code",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         TextButton(
-            onClick = { navController.navigate("settings") },
+            onClick = {
+                navController.navigate("settings")
+                // Refresh linked IP after returning from settings
+                linkedIpPort.value = prefs.getString("sync_ip_port", null)
+            },
             modifier = Modifier.fillMaxWidth().height(48.dp)
         ) {
             Text("Advanced Settings", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
     }
 }

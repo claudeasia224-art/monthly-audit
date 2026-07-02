@@ -6,12 +6,12 @@ import java.util.Locale
 
 object MpesaParser {
 
-    private val receivedRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You have received Ksh\s*([0-9,.]+)\s+from\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
-    private val sentRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([0-9,.]+)\s+sent to\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
-    private val paybillRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([0-9,.]+)\s+paid to\s+(.*?)(?:\.\s*for account|\s+for account)\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
-    private val tillRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([0-9,.]+)\s+paid to\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
-    private val withdrawRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You have withdrawn Ksh\s*([0-9,.]+)\s+from\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
-    private val airtimeRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You bought Ksh\s*([0-9,.]+)\s+of airtime on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([0-9,.]+))?""".toRegex()
+    private val receivedRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You have received Ksh\s*([\d,]+(?:\.\d+)?)\s+from\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([\d,]+(?:\.\d+)?))?""".toRegex()
+    private val sentRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([\d,]+(?:\.\d+)?)\s+sent to\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([\d,]+(?:\.\d+)?))?""".toRegex()
+    private val paybillRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([\d,]+(?:\.\d+)?)\s+paid to\s+(.*?)(?:\.\s*for account|\s+for account)\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([\d,]+(?:\.\d+)?))?""".toRegex()
+    private val tillRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?Ksh\s*([\d,]+(?:\.\d+)?)\s+paid to\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([\d,]+(?:\.\d+)?))?""".toRegex()
+    private val withdrawRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You have withdrawn Ksh\s*([\d,]+(?:\.\d+)?)\s+from\s+(.*?)\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([\d,]+(?:\.\d+)?))?""".toRegex()
+    private val airtimeRegex = """(?i)^([A-Z0-9]+)\s+(?:confirmed\.?\s*)?You bought Ksh\s*([\d,]+(?:\.\d+)?)\s+of airtime on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+at\s+(\d{1,2}:\d{2}(?:\s*[a-zA-Z]+)?)\.?\s*(?:New M-PESA balance is Ksh\s*([\d,]+(?:\.\d+)?))?""".toRegex()
 
     private val inputDateFmt = SimpleDateFormat("d/M/yy", Locale.US)
     private val outputDateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -31,8 +31,17 @@ object MpesaParser {
     }
 
     private fun parseAmount(amountStr: String): Double {
-        return amountStr.replace(",", "").toDoubleOrNull() ?: 0.0
+        // Defensive: strip thousands separators AND any stray trailing period
+        // (sentence-final punctuation like "4,155.79.") before parsing.
+        return amountStr.replace(",", "").trimEnd('.').toDoubleOrNull() ?: 0.0
     }
+
+    // Real M-Pesa messages commonly read "...paid to DOREEN KATHURE. on 1/7/26..." --
+    // the lazy (.*?) name capture in each regex includes that trailing period
+    // since it's part of "name." rather than the "on"/"for account" delimiter.
+    // Strip it so counterparty names come out clean (e.g. for SyncPayload.kt's
+    // counterparty passthrough and the on-device transaction list).
+    private fun cleanName(name: String): String = name.trim().trimEnd('.').trim()
 
     private fun parseDate(dateStr: String): String {
         return try {
@@ -54,7 +63,8 @@ object MpesaParser {
 
     private fun parseReceived(body: String): Transaction? {
         val match = receivedRegex.find(body) ?: return null
-        val (receipt, amount, sender, date, time, balance) = match.destructured
+        val (receipt, amount, senderRaw, date, time, balance) = match.destructured
+        val sender = cleanName(senderRaw)
         return Transaction(
             receiptNo = receipt,
             date = parseDate(date),
@@ -70,7 +80,8 @@ object MpesaParser {
 
     private fun parseSent(body: String): Transaction? {
         val match = sentRegex.find(body) ?: return null
-        val (receipt, amount, receiver, date, time, balance) = match.destructured
+        val (receipt, amount, receiverRaw, date, time, balance) = match.destructured
+        val receiver = cleanName(receiverRaw)
         return Transaction(
             receiptNo = receipt,
             date = parseDate(date),
@@ -86,7 +97,9 @@ object MpesaParser {
 
     private fun parsePaybill(body: String): Transaction? {
         val match = paybillRegex.find(body) ?: return null
-        val (receipt, amount, receiver, account, date, time, balance) = match.destructured
+        val (receipt, amount, receiverRaw, accountRaw, date, time, balance) = match.destructured
+        val receiver = cleanName(receiverRaw)
+        val account = accountRaw.trim().trimEnd('.').trim()
         return Transaction(
             receiptNo = receipt,
             date = parseDate(date),
@@ -102,7 +115,8 @@ object MpesaParser {
 
     private fun parseTill(body: String): Transaction? {
         val match = tillRegex.find(body) ?: return null
-        val (receipt, amount, receiver, date, time, balance) = match.destructured
+        val (receipt, amount, receiverRaw, date, time, balance) = match.destructured
+        val receiver = cleanName(receiverRaw)
         return Transaction(
             receiptNo = receipt,
             date = parseDate(date),
@@ -118,7 +132,8 @@ object MpesaParser {
 
     private fun parseWithdraw(body: String): Transaction? {
         val match = withdrawRegex.find(body) ?: return null
-        val (receipt, amount, agent, date, time, balance) = match.destructured
+        val (receipt, amount, agentRaw, date, time, balance) = match.destructured
+        val agent = cleanName(agentRaw)
         return Transaction(
             receiptNo = receipt,
             date = parseDate(date),

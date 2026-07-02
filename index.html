@@ -1637,42 +1637,97 @@
 
         <!-- Mobile Sync Tab -->
         <div id="tab-mobilesync" class="tab-content">
-            <div class="page-header">
-                <div class="page-title">Mobile SMS Sync</div>
-                <div class="page-sub">Sync real-time M-PESA SMS transactions directly from your Android phone to FinDash Pro.</div>
-            </div>
-
-            <div class="card" style="margin-bottom:20px; display:flex; flex-direction:column; align-items:center; text-align:center; padding:40px 20px;">
-                <div style="font-size:18px; font-weight:500; margin-bottom:12px; color:var(--text);">Pair Your Device</div>
-                <div style="font-size:13px; color:var(--text-muted); max-width:400px; margin-bottom:24px; line-height:1.5;">
-                    Open the FinDash Pro Android app and scan this QR code to instantly pair your phone over your local Wi-Fi network.
+            <div class="page-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <div class="page-title">Mobile SMS Sync</div>
+                    <div class="page-sub">Pair your Android phone over local Wi-Fi — transactions sync in seconds.</div>
                 </div>
-                
-                <div id="qr-container" style="background:white; padding:16px; border-radius:12px; display:inline-block; margin-bottom:24px; box-shadow:0 8px 24px rgba(0,0,0,0.2);">
-                    <img id="sync-qr-img" src="" alt="Sync QR Code" style="width:200px; height:200px; display:block;" onerror="this.onerror=null; this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiByeD0iMiIgcnk9IjIiPjwvcmVjdD48bGluZSB4MT0iOSIgeTE9IjkiIHgyPSIxNSIgeTI9IjE1Ij48L2xpbmU+PGxpbmUgeDE9IjE1IiB5MT0iOSIgeDI9IjkiIHkyPSIxNSI+PC9saW5lPjwvc3ZnPg==';">
-                </div>
-
-                <div class="stat-box" style="display:inline-flex; gap:16px; align-items:center; text-align:left; background:var(--bg); border:1px solid var(--border);">
-                    <div>
-                        <div style="font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Server Address</div>
-                        <div id="sync-ip-text" style="font-size:14px; color:var(--blue-light); font-family:monospace;">Waiting...</div>
+                <!-- Status pill + Refresh button -->
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div id="sync-status-pill" style="display:inline-flex; align-items:center; gap:7px; padding:6px 14px; border-radius:99px; font-size:12px; font-weight:400; letter-spacing:0.05em; border:1px solid var(--ash); color:var(--text-dim); background:var(--surface-2);">
+                        <span id="sync-status-dot" style="width:8px;height:8px;border-radius:50%;background:var(--ash);flex-shrink:0;"></span>
+                        <span id="sync-status-label">Checking…</span>
                     </div>
-                    <div style="width:1px; height:30px; background:var(--border);"></div>
-                    <div>
-                        <div style="font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Synced SMS</div>
-                        <div id="sync-count-text" style="font-size:14px; font-weight:500;">0</div>
-                    </div>
+                    <button class="btn btn-outline" id="sync-refresh-btn" onclick="loadMobileSyncData(true)" style="padding:6px 14px; font-size:11px;">
+                        <i class="fas fa-sync-alt" id="sync-refresh-icon"></i> Refresh
+                    </button>
                 </div>
             </div>
 
+            <!-- QR Pair Card -->
+            <div class="card" style="margin-bottom:20px;">
+                <div class="card-header">
+                    <span class="card-title"><i class="fas fa-qrcode" style="color:var(--blue-light);margin-right:6px;"></i>Pair Your Device</span>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:32px; padding:32px; align-items:center; justify-content:center;">
+
+                    <!-- QR image / states -->
+                    <div id="qr-wrap" style="display:flex; flex-direction:column; align-items:center; gap:12px;">
+                        <!-- Loading skeleton -->
+                        <div id="qr-loading" style="width:200px;height:200px;background:var(--surface-3);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+                            <div class="spinner" style="width:32px;height:32px;border-width:2px;"></div>
+                        </div>
+                        <!-- QR image (hidden until loaded) -->
+                        <div id="qr-container" style="background:white;padding:14px;border-radius:12px;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.25);">
+                            <img id="sync-qr-img" src="" alt="Sync QR Code" style="width:200px;height:200px;display:block;"
+                                onload="document.getElementById('qr-loading').style.display='none';document.getElementById('qr-container').style.display='inline-block';document.getElementById('qr-error').style.display='none';"
+                                onerror="document.getElementById('qr-loading').style.display='none';document.getElementById('qr-error').style.display='flex';document.getElementById('qr-container').style.display='none';">
+                        </div>
+                        <!-- Error state -->
+                        <div id="qr-error" style="width:200px;height:200px;background:var(--red-dim);border:1px solid var(--red);border-radius:12px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;">
+                            <i class="fas fa-exclamation-triangle" style="font-size:28px;color:var(--red);"></i>
+                            <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">Desktop server offline.<br>Close FinDash, reopen it, then click <strong>Refresh</strong>.</div>
+                        </div>
+                        <div style="font-size:11px;color:var(--text-dim);text-align:center;">Point your phone camera at this code</div>
+                    </div>
+
+                    <!-- Stats panel -->
+                    <div style="display:flex; flex-direction:column; gap:16px;">
+                        <div style="background:var(--surface-2);border:1px solid var(--border);padding:18px 24px;border-radius:0;min-width:180px;">
+                            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:6px;">Server Address</div>
+                            <div id="sync-ip-text" style="font-size:15px;color:var(--blue-light);font-family:'JetBrains Mono',monospace;font-weight:400;">—</div>
+                        </div>
+                        <div style="background:var(--surface-2);border:1px solid var(--border);padding:18px 24px;border-radius:0;">
+                            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:6px;">Synced SMS</div>
+                            <div id="sync-count-text" style="font-size:28px;font-family:'JetBrains Mono',monospace;font-weight:300;color:var(--text);">—</div>
+                        </div>
+                        <div style="background:var(--surface-2);border:1px solid var(--border);padding:18px 24px;border-radius:0;">
+                            <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:6px;">PDF Transactions</div>
+                            <div id="sync-pdf-count-text" style="font-size:28px;font-family:'JetBrains Mono',monospace;font-weight:300;color:var(--text);">—</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Instructions -->
+                <div style="border-top:1px solid var(--border);padding:20px 32px;display:flex;flex-wrap:wrap;gap:24px;">
+                    <div style="display:flex;align-items:flex-start;gap:12px;flex:1;min-width:200px;">
+                        <div style="width:28px;height:28px;border-radius:0;background:var(--blue-dim);border:1px solid var(--blue);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:600;color:var(--blue-light);">1</div>
+                        <div style="font-size:13px;color:var(--text-muted);line-height:1.6;">Open <strong>FinDash Pro</strong> on your Android phone.</div>
+                    </div>
+                    <div style="display:flex;align-items:flex-start;gap:12px;flex:1;min-width:200px;">
+                        <div style="width:28px;height:28px;border-radius:0;background:var(--blue-dim);border:1px solid var(--blue);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:600;color:var(--blue-light);">2</div>
+                        <div style="font-size:13px;color:var(--text-muted);line-height:1.6;">Tap <strong>"Scan Desktop QR Code"</strong> and aim at the QR above.<br><em style="font-size:11px;">Phone and PC must be on the same Wi-Fi network.</em></div>
+                    </div>
+                    <div style="display:flex;align-items:flex-start;gap:12px;flex:1;min-width:200px;">
+                        <div style="width:28px;height:28px;border-radius:0;background:var(--blue-dim);border:1px solid var(--blue);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:600;color:var(--blue-light);">3</div>
+                        <div style="font-size:13px;color:var(--text-muted);line-height:1.6;">Tap <strong>"Sync Now"</strong> on the phone. New SMS arrive here within seconds.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Google Drive Card -->
             <div class="card">
                 <div class="card-header">
-                    <span class="card-title"><i class="fab fa-google-drive" style="color:#34a853;margin-right:6px;"></i>Google Drive Fallback (Active)</span>
+                    <span class="card-title"><i class="fab fa-google-drive" style="color:#34a853;margin-right:6px;"></i>Google Drive Fallback</span>
+                    <span id="drive-status-badge" class="badge badge-ash" style="font-size:10px;">Checking…</span>
                 </div>
-                <div style="padding:20px;">
-                    <p style="font-size:13px; color:var(--text-dim); line-height:1.6; margin-bottom:16px;">
-                        The desktop app will automatically poll your Google Drive every hour for offline transactions pushed by the Android app. 
+                <div style="padding:20px 24px;">
+                    <p style="font-size:13px;color:var(--text-dim);line-height:1.7;margin-bottom:16px;">
+                        When your phone and PC are on <em>different</em> networks, the Android app can push
+                        transactions to Google Drive and the desktop pulls them in automatically every hour.
+                        Use LAN sync (QR above) when on the same Wi-Fi — it's instant.
                     </p>
+                    <div id="drive-status-detail" style="font-size:12px;color:var(--text-dim);">Sign in to Google Drive on the Android app → Settings → Link Google Drive.</div>
                 </div>
             </div>
         </div>
@@ -1868,7 +1923,7 @@
         if (el) el.classList.add('active');
 
         if (tabId === 'tab-dashboard') window.dispatchEvent(new Event('resize'));
-        if (tabId === 'tab-mobilesync') loadMobileSyncData();
+        if (tabId === 'tab-mobilesync') { loadMobileSyncData(true); startSyncPolling(); } else { stopSyncPolling(); }
 
         // Persist active tab
         try { sessionStorage.setItem('findash_active_tab', tabId); } catch(e) {}
@@ -1879,17 +1934,114 @@
         }
     };
 
-    window.loadMobileSyncData = async () => {
-        try {
-            document.getElementById('sync-qr-img').src = '/api/sync_qr?' + new Date().getTime();
-            const res = await fetch('/api/sync_status');
-            const data = await res.json();
-            document.getElementById('sync-ip-text').innerText = `${data.local_ip}:${data.port}`;
-            document.getElementById('sync-count-text').innerText = data.sms_transactions || 0;
-        } catch (e) {
-            console.error('Failed to load sync status:', e);
-            document.getElementById('sync-ip-text').innerText = 'Offline';
+    // ── Mobile Sync Panel Logic ────────────────────────────────────────────────
+    let _syncPollTimer = null;
+    let _syncOnline = false;
+
+    function setSyncStatusPill(online) {
+        const dot   = document.getElementById('sync-status-dot');
+        const label = document.getElementById('sync-status-label');
+        const pill  = document.getElementById('sync-status-pill');
+        if (!dot || !label || !pill) return;
+        if (online) {
+            dot.style.background   = 'var(--green)';
+            dot.style.boxShadow    = '0 0 6px var(--green)';
+            label.textContent      = 'Server Online';
+            label.style.color      = 'var(--green)';
+            pill.style.borderColor = 'var(--green)';
+            pill.style.background  = 'var(--green-dim)';
+        } else {
+            dot.style.background   = 'var(--red)';
+            dot.style.boxShadow    = '0 0 6px var(--red)';
+            label.textContent      = 'Server Offline';
+            label.style.color      = 'var(--red)';
+            pill.style.borderColor = 'var(--red)';
+            pill.style.background  = 'var(--red-dim)';
         }
+    }
+
+    window.loadMobileSyncData = async (forceQrReload) => {
+        // Spin the refresh icon
+        const refreshIcon = document.getElementById('sync-refresh-icon');
+        if (refreshIcon) refreshIcon.classList.add('fa-spin');
+
+        try {
+            // Fetch status first so we know the server is alive before touching the QR
+            const res = await fetch('/api/sync_status', { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+
+            // Server is online
+            _syncOnline = true;
+            setSyncStatusPill(true);
+
+            // Update stat tiles
+            const ipEl = document.getElementById('sync-ip-text');
+            if (ipEl) ipEl.textContent = `${data.local_ip}:${data.port}`;
+
+            const smsEl = document.getElementById('sync-count-text');
+            if (smsEl) smsEl.textContent = (data.sms_transactions ?? 0).toLocaleString();
+
+            const pdfEl = document.getElementById('sync-pdf-count-text');
+            if (pdfEl) pdfEl.textContent = (data.pdf_transactions ?? 0).toLocaleString();
+
+            // Load QR (only on first open or explicit refresh)
+            if (forceQrReload || !document.getElementById('sync-qr-img').src.includes('/api/sync_qr')) {
+                // Reset to loading state
+                const loadingEl = document.getElementById('qr-loading');
+                const containerEl = document.getElementById('qr-container');
+                const errorEl = document.getElementById('qr-error');
+                if (loadingEl)   { loadingEl.style.display   = 'flex'; }
+                if (containerEl) { containerEl.style.display  = 'none'; }
+                if (errorEl)     { errorEl.style.display      = 'none'; }
+                // Set a new URL with cache-busting timestamp so the browser always refetches
+                document.getElementById('sync-qr-img').src = '/api/sync_qr?t=' + Date.now();
+            }
+
+            // Drive status
+            const driveBadge  = document.getElementById('drive-status-badge');
+            const driveDetail = document.getElementById('drive-status-detail');
+            if (driveBadge && driveDetail) {
+                driveBadge.className  = 'badge badge-green';
+                driveBadge.textContent = 'Configured';
+                driveDetail.textContent = 'Drive API is enabled. Link your Google account in the Android app → Settings → Link Google Drive.';
+            }
+
+        } catch (e) {
+            _syncOnline = false;
+            setSyncStatusPill(false);
+
+            // Show offline state in tiles
+            const ipEl = document.getElementById('sync-ip-text');
+            if (ipEl) { ipEl.textContent = 'Offline'; ipEl.style.color = 'var(--red)'; }
+
+            // Show QR error state
+            const loadingEl  = document.getElementById('qr-loading');
+            const containerEl = document.getElementById('qr-container');
+            const errorEl    = document.getElementById('qr-error');
+            if (loadingEl)    loadingEl.style.display   = 'none';
+            if (containerEl)  containerEl.style.display  = 'none';
+            if (errorEl)      errorEl.style.display      = 'flex';
+
+            // Drive — mark unchecked
+            const driveBadge  = document.getElementById('drive-status-badge');
+            if (driveBadge) { driveBadge.className = 'badge badge-ash'; driveBadge.textContent = 'Server offline'; }
+        } finally {
+            if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+        }
+    };
+
+    function startSyncPolling() {
+        stopSyncPolling(); // clear any existing
+        // Poll every 5 seconds while the tab is visible
+        _syncPollTimer = setInterval(() => {
+            // Only auto-fetch status (not QR) to avoid flickering
+            loadMobileSyncData(false);
+        }, 5000);
+    }
+
+    function stopSyncPolling() {
+        if (_syncPollTimer) { clearInterval(_syncPollTimer); _syncPollTimer = null; }
     };
 
     // ── Bell Click Handler (Consolidated) ──
@@ -2904,8 +3056,20 @@
     window.openPrintReport = async (withAI = true) => {
         if (!appData) { alert('No data loaded yet.'); return; }
         const s = appData.combined_summary;
-        const selectedMonth = document.getElementById('budget-month-select')?.value
-            || (Object.keys(s.monthly || {}).sort().pop()) || '';
+        // Pick the report month: the Budget tab's selection — but if that month
+        // has no transactions yet (e.g. the current "In Progress" month on the
+        // 1st/2nd), fall back to the latest month that actually has data.
+        // Otherwise users click Print early in a new month and get an all-zero,
+        // empty report that looks broken.
+        const monthsWithData = Object.keys(s.monthly || {})
+            .filter(m => ((s.monthly[m].money_in || 0) + (s.monthly[m].money_out || 0)) > 0)
+            .sort();
+        let selectedMonth = document.getElementById('budget-month-select')?.value || '';
+        const selHasData = selectedMonth && s.monthly && s.monthly[selectedMonth]
+            && ((s.monthly[selectedMonth].money_in || 0) + (s.monthly[selectedMonth].money_out || 0)) > 0;
+        if (!selHasData) {
+            selectedMonth = monthsWithData[monthsWithData.length - 1] || selectedMonth;
+        }
         const mo = (s.monthly || {})[selectedMonth] || { money_in: 0, money_out: 0, net: 0 };
 
         document.getElementById('print-date').innerText = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -4533,6 +4697,6 @@ const initCategoryRules = (rawBudgets) => {
         } catch(e) {}
     });
 </script>
-<script src="ai_engine.js?v=9"></script>
+<script src="ai_engine.js?v=10"></script>
 </body>
 </html>

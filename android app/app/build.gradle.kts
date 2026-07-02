@@ -17,10 +17,20 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("${rootProject.projectDir}/findash-release.keystore")
+            storePassword = "findash2026"
+            keyAlias = "findash"
+            keyPassword = "findash2026"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -63,4 +73,6 @@ dependencies {
     implementation(libs.mlkit.barcode.scanning)
     implementation(libs.guava)
     implementation(libs.play.services.auth)
+
+    testImplementation(libs.junit)
 }

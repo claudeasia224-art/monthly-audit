@@ -6,4 +6,5 @@
     <color name="surface">#111118</color>
     <color name="primary">#1a7fd4</color>
     <color name="accent_gold">#c9a84c</color>
+    <color name="ic_launcher_background">#0a0c0c</color>
 </resources>

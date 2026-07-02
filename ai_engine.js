@@ -14,7 +14,11 @@
 (function () {
     'use strict';
 
+    // Payload model hint — the server routes /api/chat to Claude when an
+    // ANTHROPIC_API_KEY is configured (ignoring this field), and only falls
+    // back to Groq with this model if no Claude key exists.
     const GROQ_MODEL = "llama-3.3-70b-versatile";
+    const AI_LABEL = "Claude (FinDash Advisor)";
 
     const SYSTEM_PROMPT = `You are a senior personal finance advisor reviewing a Kenyan user's M-PESA statement.
 Deliver a structured HTML financial report. Use only: <h3>, <h4>, <p>, <ul>, <li>, <strong>, <em>, <br>, <table>, <thead>, <tbody>, <tr>, <th>, <td>, <span>.
@@ -553,7 +557,7 @@ MONEY IN BREAKDOWN:
     <div class="ai-card ai-loading-wrap" id="ai-loading">
       <div class="ai-spinner"></div>
       <div style="font-size:13px;font-weight:300;color:var(--text-muted);">Analysing your financial data\u2026</div>
-      <div style="font-size:11px;color:var(--text-dim);margin-top:5px;">Building insights with ${GROQ_MODEL}</div>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:5px;">Building insights with ${AI_LABEL}</div>
     </div>
 
     <div class="ai-card" id="ai-output-card" style="display:none;">

@@ -51,3 +51,14 @@ script_check.js
 test.js
 logo_transparent_test.png
 findash.log
+
+# Android signing key — never commit
+*.keystore
+
+# Android build litter
+android app/.gradle/
+android app/.idea/
+android app/.kotlin/
+android app/app/build/
+android app/build/
+android app/local.properties

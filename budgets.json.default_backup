@@ -1,0 +1,41 @@
+{
+  "categories": {
+    "Rent": {
+      "pct": 40,
+      "limit": 35000
+    },
+    "Food": {
+      "pct": 15,
+      "limit": 15000
+    },
+    "Electricity": {
+      "pct": 5,
+      "limit": 5000
+    },
+    "Internet": {
+      "pct": 3,
+      "limit": 3000
+    },
+    "Water": {
+      "pct": 2,
+      "limit": 2000
+    },
+    "Savings": {
+      "pct": 20,
+      "limit": 0
+    },
+    "Transport": {
+      "pct": 5,
+      "limit": 5000
+    },
+    "Transfer and Payment Charges": {
+      "pct": 2,
+      "limit": 0
+    },
+    "Other": {
+      "pct": 8,
+      "limit": 0
+    }
+  },
+  "monthly_income": 0
+}

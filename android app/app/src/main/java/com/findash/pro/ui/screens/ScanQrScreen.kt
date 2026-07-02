@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 @Composable
@@ -68,19 +69,38 @@ fun ScanQrScreen(navController: NavController) {
 
                         val scanner = BarcodeScanning.getClient()
                         val analyzerExec = Executors.newSingleThreadExecutor()
+                        // Guard against processing multiple frames after a successful scan
+                        var scanned = false
 
                         imageAnalysis.setAnalyzer(analyzerExec) { imageProxy ->
-                            processImageProxy(scanner, imageProxy) { barcodeValue ->
-                                if (barcodeValue != null) {
-                                    val prefs = ctx.getSharedPreferences("findash_prefs", Context.MODE_PRIVATE)
-                                    prefs.edit().putString("sync_ip_port", barcodeValue).apply()
-                                    
-                                    analyzerExec.shutdown()
-                                    executor.execute {
-                                        Toast.makeText(ctx, "Synced IP: $barcodeValue", Toast.LENGTH_SHORT).show()
-                                        navController.popBackStack()
+                            if (!scanned) {
+                                processImageProxy(scanner, imageProxy) { barcodeValue ->
+                                    if (!scanned && barcodeValue != null) {
+                                        scanned = true
+                                        // ── Parse the JSON payload produced by the desktop ──
+                                        // Desktop sends: {"host":"192.168.x.x","port":8000,"app":"FinDash Pro","version":"2.0"}
+                                        // We need to store a clean "host:port" string for Retrofit.
+                                        val ipPort = parseQrPayload(barcodeValue)
+                                        if (ipPort != null) {
+                                            val prefs = ctx.getSharedPreferences("findash_prefs", Context.MODE_PRIVATE)
+                                            prefs.edit().putString("sync_ip_port", ipPort).apply()
+
+                                            analyzerExec.shutdown()
+                                            executor.execute {
+                                                Toast.makeText(ctx, "✓ Linked to desktop at $ipPort", Toast.LENGTH_LONG).show()
+                                                navController.popBackStack()
+                                            }
+                                        } else {
+                                            // Not a FinDash QR — reset so user can try again
+                                            scanned = false
+                                            executor.execute {
+                                                Toast.makeText(ctx, "Not a FinDash QR code — try again", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
                                     }
                                 }
+                            } else {
+                                imageProxy.close()
                             }
                         }
 
@@ -106,6 +126,29 @@ fun ScanQrScreen(navController: NavController) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Camera permission required to scan QR.")
         }
+    }
+}
+
+/**
+ * Parses the QR payload string produced by the desktop server.
+ *
+ * The desktop encodes a JSON object:
+ *   {"host":"192.168.x.x","port":8000,"app":"FinDash Pro","version":"2.0"}
+ *
+ * Returns a "host:port" string suitable for use as a Retrofit base-URL prefix,
+ * or null if the payload isn't a valid FinDash QR.
+ */
+private fun parseQrPayload(raw: String): String? {
+    return try {
+        val obj = JSONObject(raw)
+        val host = obj.getString("host").trim()
+        val port = obj.getInt("port")
+        // Basic sanity: must look like an IP and a usable port
+        if (host.isNotEmpty() && port in 1..65535) "$host:$port" else null
+    } catch (_: Exception) {
+        // Fallback: if the value is already a plain "host:port" string (legacy), accept it
+        val colonIdx = raw.indexOf(':')
+        if (colonIdx > 0 && colonIdx < raw.length - 1) raw.trim() else null
     }
 }
 

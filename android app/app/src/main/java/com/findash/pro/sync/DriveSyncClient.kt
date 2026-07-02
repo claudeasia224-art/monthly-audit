@@ -19,8 +19,9 @@ class DriveSyncClient(private val context: Context) {
             val account = GoogleSignIn.getLastSignedInAccount(context) ?: return@withContext false
             val token = GoogleAuthUtil.getToken(context, account.account!!, "oauth2:https://www.googleapis.com/auth/drive.appdata")
             
-            // Convert to JSON exactly matching desktop format
-            val payloadObj = mapOf("transactions" to transactions)
+            // Convert to the canonical wire schema the desktop's
+            // merge_synced_transactions() expects -- see SyncPayload.kt.
+            val payloadObj = mapOf("transactions" to transactions.map { it.toSyncPayload() })
             val jsonPayload = Gson().toJson(payloadObj)
             
             // 1. Check if transactions_sync.json exists in appDataFolder

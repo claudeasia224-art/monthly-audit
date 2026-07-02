@@ -17,15 +17,24 @@ from logging.handlers import RotatingFileHandler
 from collections import defaultdict
 
 # ── Logging setup ─────────────────────────────────────────────────────────────
-log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'findash.log')
+# Frozen-aware: in the packaged exe, __file__ lives in the throwaway _MEIPASS
+# extraction dir — logs written there vanish and are impossible to find when
+# debugging a user crash. Put findash.log next to the exe instead.
+if getattr(sys, 'frozen', False):
+    log_path = os.path.join(os.path.dirname(sys.executable), 'findash.log')
+else:
+    log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'findash.log')
 logging.basicConfig(
     handlers=[RotatingFileHandler(log_path, maxBytes=1_000_000, backupCount=3)],
     level=logging.INFO,
     format='%(asctime)s [%(levelname)s] %(message)s',
     datefmt='%Y-%m-%d %H:%M:%S'
 )
-
 # Redirect standard output/error to logger optionally, or just leave it for errors
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, 'w')
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, 'w')
 
 
 # ── PyInstaller bundle detection ─────────────────────────────────────────────
@@ -967,7 +976,13 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
         first_arg = str(args[0]) if args else ''
         if '/api/' in first_arg:
-            super().log_message(format, *args)
+            msg = "%s - - [%s] %s" % (
+                self.address_string(),
+                self.log_date_time_string(),
+                format % args
+            )
+            import logging
+            logging.info(msg)
 
 
 if __name__ == '__main__':
@@ -1047,11 +1062,17 @@ if __name__ == '__main__':
         print(f"[WARN] Cleanup had an issue: {e}")
 
     # Find an available port starting at PORT (8000)
+    class SafeTCPServer(socketserver.ThreadingTCPServer):
+        def handle_error(self, request, client_address):
+            import traceback, logging
+            logging.error("Exception happened during processing of request from %s", client_address)
+            logging.error(traceback.format_exc())
+
     bound_port = PORT
     httpd = None
     for p in range(PORT, PORT + 10):
         try:
-            httpd = socketserver.ThreadingTCPServer(("", p), CustomHTTPRequestHandler)
+            httpd = SafeTCPServer(("", p), CustomHTTPRequestHandler)
             bound_port = p
             break
         except OSError:
@@ -1124,18 +1145,31 @@ if __name__ == '__main__':
             
             tray = pystray.Icon("FinDash Pro", image, "FinDash Pro", menu)
             tray.run()
+            return  # user chose Quit from the tray menu
         except ImportError:
             print("[WARN] pystray or PIL not installed, running without system tray.")
-            try:
-                httpd.serve_forever()
-            except KeyboardInterrupt:
-                pass
-            finally:
-                shutdown_handler(None, None)
+        except Exception as e:
+            # CRITICAL: setup_tray runs on the MAIN thread while the HTTP server
+            # runs in a daemon thread. If the tray fails for ANY reason (icon
+            # decode error, no shell tray, pystray/win32 quirk), letting the
+            # exception propagate exits the process and silently kills the
+            # server — the browser then opens 1.5s later to a dead port and
+            # shows "can't connect"/offline. Fall back to serving headless.
+            import logging as _logging
+            _logging.error(f"[TRAY] System tray failed ({e}); continuing without it.")
+        # Headless fallback: keep the process (and thus the daemon HTTP
+        # thread) alive by blocking here.
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            shutdown_handler(None, None)
 
     # Start the HTTP server in a daemon thread
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    
+
     # Run the tray icon (this blocks the main thread)
     try:
         import pyi_splash
