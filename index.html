@@ -3620,7 +3620,7 @@
                 banner.innerHTML = `<i class="fas fa-check-circle" style="font-size:16px;"></i> You are within budget! <strong>${formatMoney(netBalance)}</strong> remains from your <strong>${formatMoney(income)}</strong> income after <strong>${formatMoney(totalSpent)}</strong> in expenses.${paceHtml}`;
             } else {
                 banner.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:0;font-size:13px;font-weight:300;background:var(--red-dim);border:1px solid rgba(239,68,68,0.25);color:var(--red);margin-top:14px;';
-                banner.innerHTML = `<i class="fas fa-triangle-exclamation" style="font-size:16px;"></i> <strong>Spending exceeds income by ${formatMoney(Math.abs(netBalance))}.</strong> Your actual spend of <strong>${formatMoney(totalSpent)}</strong> is more than your income of <strong>${formatMoney(income)}</strong>.${paceHtml}`;
+                banner.innerHTML = `<i class="fas fa-triangle-exclamation" style="font-size:16px;"></i> <strong>Over budget by ${formatMoney(Math.abs(netBalance))}</strong> — spent <strong>${formatMoney(totalSpent)}</strong>, earned <strong>${formatMoney(income)}</strong>.${paceHtml}`;
             }
         } else {
             banner.style.display = 'none';
