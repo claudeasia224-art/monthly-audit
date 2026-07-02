@@ -2665,7 +2665,7 @@
                             <i class="fas ${isOut ? 'fa-arrow-up' : 'fa-arrow-down'}" style="font-size:11px;color:${isOut ? 'var(--red)' : 'var(--green)'};"></i>
                         </div>
                         <div>
-                            <div style="font-size:13px;font-weight:300;">${(tx.counterparty||'').substring(0,28)}</div>
+                            <div style="font-size:13px;font-weight:300;">${(tx.counterparty||'').substring(0,28)}${tx.source === 'sms' ? ' <span title="Synced from phone" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red,#ef4444);vertical-align:middle;"></span>' : ''}</div>
                             <div style="font-size:11px;color:var(--text-dim);">${tx.receipt||''}</div>
                         </div>
                     </div>
@@ -2702,7 +2702,7 @@
             tr.innerHTML = `
                 <td style="color:var(--text-muted);white-space:nowrap;">${tx.date}</td>
                 <td>
-                    <div style="font-size:13px;font-weight:300;">${tx.counterparty||''}</div>
+                    <div style="font-size:13px;font-weight:300;">${tx.counterparty||''}${tx.source === 'sms' ? ' <span title="Synced from phone" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red,#ef4444);vertical-align:middle;"></span>' : ''}</div>
                     <div style="font-size:11px;color:var(--text-dim);">${(tx.details||'').substring(0,60)}</div>
                 </td>
                 <td>
