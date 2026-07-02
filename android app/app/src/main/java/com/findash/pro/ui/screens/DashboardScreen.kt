@@ -275,7 +275,33 @@ fun DashboardScreen(navController: NavController) {
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // ── Re-sync All (recovery) ──────────────────────────────────────────
+        // Resets every transaction to unsynced and re-sends. Use this if the
+        // desktop shows 0 synced SMS even though the phone says "all synced" —
+        // an earlier build could false-mark rows as synced without the desktop
+        // actually storing them.
+        TextButton(
+            onClick = {
+                coroutineScope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        dao.markAllUnsynced()
+                    }
+                    val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>().build()
+                    WorkManager.getInstance(context).enqueueUniqueWork(
+                        "ManualSyncWork", ExistingWorkPolicy.REPLACE, syncRequest
+                    )
+                    Toast.makeText(context, "Re-syncing all ${txCount} transactions…", Toast.LENGTH_LONG).show()
+                }
+            },
+            enabled = !isSyncing && !isScrubbing && txCount > 0,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("↻ Re-sync all (${txCount})", color = MaterialTheme.colorScheme.secondary, fontSize = 13.sp)
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
 
         // Scan QR
         OutlinedButton(

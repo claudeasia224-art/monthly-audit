@@ -106,17 +106,18 @@ def sync_from_drive(work_dir):
         else:
             current_data = {"all_transactions": []}
 
-        merged_count = parse_mpesa.merge_synced_transactions(current_data, transactions, source='sms')
+        stats = parse_mpesa.merge_synced_transactions(current_data, transactions, source='sms')
+        merged_count = stats['merged'] if isinstance(stats, dict) else stats
 
         if merged_count > 0:
             parse_mpesa._atomic_write_json(current_data, data_path)
-            
+
             try:
                 from server import run_analytics
                 run_analytics()
             except Exception:
                 pass
-                
+
         # 4. Clear the file on Drive so we don't redownload
         if merged_count > 0:
             empty_payload = json.dumps({"transactions": []}).encode('utf-8')

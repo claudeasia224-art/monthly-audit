@@ -22,7 +22,14 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET isSynced = 1 WHERE receiptNo IN (:receiptNos)")
     fun markAsSynced(receiptNos: List<String>): Int
-    
+
+    // Recovery: reset every transaction to unsynced so the next sync re-sends
+    // ALL of them. Needed when an earlier build false-marked rows as synced
+    // (desktop returned success but never actually ingested them), leaving the
+    // phone thinking everything is synced while the desktop shows nothing.
+    @Query("UPDATE transactions SET isSynced = 0")
+    fun markAllUnsynced(): Int
+
     @Query("SELECT COUNT(*) FROM transactions")
     fun getTransactionCount(): Flow<Int>
     

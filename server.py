@@ -422,12 +422,31 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 except Exception:
                     pass
 
+            # Real Google Drive state on THIS desktop (honest, not hardcoded):
+            #  - credentials.json present = OAuth client configured
+            #  - token.json present       = a Google account has authorized Drive
+            #  - email (if the token carries id_token/scope) else null
+            creds_present = os.path.exists(os.path.join(WORK_DIR, 'credentials.json'))
+            token_path = os.path.join(WORK_DIR, 'token.json')
+            drive_linked = os.path.exists(token_path)
+            drive_email = None
+            if drive_linked:
+                try:
+                    with open(token_path, 'r', encoding='utf-8') as f:
+                        tok = json.load(f)
+                    drive_email = tok.get('account') or tok.get('email') or None
+                except Exception:
+                    pass
+
             resp = json.dumps({
                 "local_ip": local_ip,
                 "port": active_port,
                 "sms_transactions": sms_count,
                 "pdf_transactions": pdf_count,
-                "total_transactions": sms_count + pdf_count
+                "total_transactions": sms_count + pdf_count,
+                "drive_configured": creds_present,
+                "drive_linked": drive_linked,
+                "drive_email": drive_email
             })
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
@@ -877,6 +896,22 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
 
+        elif self.path == '/api/drive-unlink':
+            # Delink Google Drive on this desktop: delete token.json so the next
+            # Drive access re-prompts for authorization. credentials.json (the
+            # OAuth client) is left intact.
+            try:
+                token_path = os.path.join(WORK_DIR, 'token.json')
+                existed = os.path.exists(token_path)
+                if existed:
+                    os.remove(token_path)
+                self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"status": "success", "was_linked": existed}).encode('utf-8'))
+                logging.info(f"[DRIVE] unlink requested (token existed={existed})")
+            except Exception as e:
+                self.send_response(500); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
+
         elif self.path == '/api/setup-key':
             # First-run setup: let the user paste their own Claude API key
             # from the browser instead of hand-editing .env next to the exe.
@@ -938,9 +973,9 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 # (id/category/needs_review via the same functions parse_pdf()
                 # uses) and deduping against PDF-sourced data via the composite
                 # (receipt, date, amount, flow) key -- not receipt alone.
-                merged_count = parse_mpesa.merge_synced_transactions(current_data, transactions, source='sms')
+                stats = parse_mpesa.merge_synced_transactions(current_data, transactions, source='sms')
 
-                if merged_count > 0:
+                if stats['merged'] > 0:
                     parse_mpesa._atomic_write_json(current_data, data_path)
                     try:
                         run_analytics()
@@ -950,9 +985,16 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
-                resp = json.dumps({"status": "success", "merged": merged_count})
+                # Echo full stats so the phone/desktop can show a real message
+                # ("received 40, added 3, 37 already present"). `merged` kept for
+                # backward-compat with older app builds.
+                resp = json.dumps({"status": "success", "merged": stats['merged'],
+                                   "received": stats['received'],
+                                   "duplicates": stats['duplicates'],
+                                   "skipped": stats['skipped']})
                 self.wfile.write(resp.encode('utf-8'))
-                print(f"[SYNC] Merged {merged_count} new SMS transactions from mobile.")
+                logging.info(f"[SYNC] received={stats['received']} merged={stats['merged']} "
+                             f"duplicates={stats['duplicates']} skipped={stats['skipped']}")
 
             except json.JSONDecodeError:
                 self.send_response(400)

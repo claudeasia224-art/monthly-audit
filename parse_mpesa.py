@@ -306,7 +306,12 @@ def merge_synced_transactions(current_data: dict, incoming: list, source: str = 
     transaction and never double-counted, while two legitimately distinct
     transactions that happen to share a receipt (rare) are not wrongly merged.
 
-    Returns the number of newly merged transactions.
+    Accepts BOTH the canonical phone schema (receipt/date/flow/amount/...) AND
+    the older Android schema ("Receipt No."/paid_in/withdrawn/time) so sync
+    works regardless of which app build is installed on the phone.
+
+    Returns a dict {received, merged, duplicates, skipped} for observability
+    (the desktop UI shows "received N, added M, D already present").
     """
     all_tx = current_data.setdefault('all_transactions', [])
 
@@ -317,52 +322,79 @@ def merge_synced_transactions(current_data: dict, incoming: list, source: str = 
             amt = 0
         return (t.get('receipt'), t.get('date'), amt, t.get('flow'))
 
+    def _normalize(raw: dict):
+        """Coerce either schema into canonical fields, or None if unusable."""
+        receipt = raw.get('receipt') or raw.get('Receipt No.') or raw.get('receiptNo')
+        date = raw.get('date') or ''
+        if not receipt or not date:
+            return None
+        # flow: explicit, else derive from paid_in/withdrawn (old schema)
+        flow = raw.get('flow')
+        paid_in = raw.get('paid_in', raw.get('paidIn'))
+        withdrawn = raw.get('withdrawn')
+        if flow not in ('money_in', 'money_out'):
+            try:
+                pi = float(paid_in or 0)
+                wd = float(withdrawn or 0)
+            except (TypeError, ValueError):
+                pi = wd = 0
+            if pi > 0:
+                flow = 'money_in'
+            elif wd > 0:
+                flow = 'money_out'
+            else:
+                return None
+        # amount: explicit, else from paid_in/withdrawn
+        amt_raw = raw.get('amount')
+        if amt_raw in (None, '', 0):
+            amt_raw = paid_in if flow == 'money_in' else withdrawn
+        try:
+            amount = round(float(amt_raw or 0), 2)
+        except (TypeError, ValueError):
+            return None
+        if amount <= 0:
+            return None
+        details = raw.get('details') or ''
+        counterparty = raw.get('counterparty') or ''
+        if not counterparty and details:
+            # extract "... from X" / "... to X" from the details string
+            m = re.search(r'(?:from|to)\s+(.+?)(?:\s+for account\b.*)?$', details, re.IGNORECASE)
+            if m:
+                counterparty = m.group(1).strip().rstrip('.').strip()
+        return {
+            'receipt': receipt, 'date': date,
+            'month': raw.get('month') or (date[:7] if len(date) >= 7 else ''),
+            'details': details, 'counterparty': counterparty or 'Unknown',
+            'status': raw.get('status') or 'Completed',
+            'flow': flow, 'amount': amount, 'balance': raw.get('balance'),
+        }
+
     existing_keys = {_key(t) for t in all_tx}
-    merged_count = 0
+    stats = {'received': len(incoming), 'merged': 0, 'duplicates': 0, 'skipped': 0}
 
     for raw in incoming:
-        receipt = raw.get('receipt')
-        date = raw.get('date')
-        flow = raw.get('flow')
-        if not receipt or not date or flow not in ('money_in', 'money_out'):
-            continue  # malformed/incomplete row from the phone -- skip, don't guess
-        try:
-            amount = round(float(raw.get('amount', 0) or 0), 2)
-        except (TypeError, ValueError):
+        norm = _normalize(raw)
+        if norm is None:
+            stats['skipped'] += 1
             continue
-        if amount <= 0:
-            continue
-
-        key = (receipt, date, amount, flow)
+        key = (norm['receipt'], norm['date'], norm['amount'], norm['flow'])
         if key in existing_keys:
+            stats['duplicates'] += 1
             continue
-
-        month = raw.get('month') or (date[:7] if len(date) >= 7 else '')
-        tx = {
-            'receipt':      receipt,
-            'date':         date,
-            'month':        month,
-            'details':      raw.get('details') or '',
-            'counterparty': raw.get('counterparty') or '',
-            'status':       raw.get('status') or 'Completed',
-            'flow':         flow,
-            'amount':       amount,
-            'balance':      raw.get('balance'),
-            'source':       source,
-        }
+        tx = dict(norm)
+        tx['source'] = source
         category, needs_review = classify_transaction(tx)
         tx['category'] = category
         tx['needs_review'] = needs_review
-        tx['id'] = make_transaction_id(receipt, date, amount, flow, len(all_tx) + merged_count)
-
+        tx['id'] = make_transaction_id(norm['receipt'], norm['date'], norm['amount'], norm['flow'], len(all_tx) + stats['merged'])
         all_tx.append(tx)
         existing_keys.add(key)
-        merged_count += 1
+        stats['merged'] += 1
 
-    if merged_count > 0:
+    if stats['merged'] > 0:
         all_tx.sort(key=lambda x: str(x.get('date', '')), reverse=True)
 
-    return merged_count
+    return stats
 
 def categorize_transaction(details: str, flow: str = 'money_out') -> str:
     """Derive a clean category from the transaction details string.

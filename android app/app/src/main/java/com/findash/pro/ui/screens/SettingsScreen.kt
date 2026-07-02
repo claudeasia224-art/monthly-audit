@@ -259,9 +259,30 @@ fun SettingsScreen(navController: NavController) {
                     Button(
                         onClick = {
                             isSigningIn = true
-                            // Always force account chooser to avoid stale tokens
-                            googleSignInClient.signOut().addOnCompleteListener {
-                                signInLauncher.launch(googleSignInClient.signInIntent)
+                            // Wrap EVERYTHING: signOut(), building the intent, and
+                            // launch() can each throw (missing/old Google Play
+                            // Services, no OAuth client) — an uncaught throw here
+                            // crashes the whole app, which is what the user hit.
+                            try {
+                                googleSignInClient.signOut().addOnCompleteListener {
+                                    try {
+                                        signInLauncher.launch(googleSignInClient.signInIntent)
+                                    } catch (e: Exception) {
+                                        isSigningIn = false
+                                        Toast.makeText(context, "Couldn't open Google sign-in: ${e.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }.addOnFailureListener {
+                                    // signOut can fail if Play Services is unavailable — try launching anyway
+                                    try {
+                                        signInLauncher.launch(googleSignInClient.signInIntent)
+                                    } catch (e: Exception) {
+                                        isSigningIn = false
+                                        Toast.makeText(context, "Google Play Services unavailable on this device.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                isSigningIn = false
+                                Toast.makeText(context, "Google sign-in unavailable: ${e.message}", Toast.LENGTH_LONG).show()
                             }
                         },
                         enabled = !isSigningIn,

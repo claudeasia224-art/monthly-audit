@@ -1728,6 +1728,11 @@
                         Use LAN sync (QR above) when on the same Wi-Fi — it's instant.
                     </p>
                     <div id="drive-status-detail" style="font-size:12px;color:var(--text-dim);">Sign in to Google Drive on the Android app → Settings → Link Google Drive.</div>
+                    <div id="drive-unlink-wrap" style="display:none;margin-top:14px;">
+                        <button class="btn btn-outline" id="drive-unlink-btn" onclick="unlinkDrive()" style="font-size:11px;padding:6px 14px;border-color:var(--red);color:var(--red-light,#f87171);">
+                            <i class="fas fa-link-slash"></i> Delink Google Drive
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1998,13 +2003,29 @@
                 document.getElementById('sync-qr-img').src = '/api/sync_qr?t=' + Date.now();
             }
 
-            // Drive status
+            // Drive status — HONEST, from the server (not hardcoded)
             const driveBadge  = document.getElementById('drive-status-badge');
             const driveDetail = document.getElementById('drive-status-detail');
+            const unlinkWrap  = document.getElementById('drive-unlink-wrap');
             if (driveBadge && driveDetail) {
-                driveBadge.className  = 'badge badge-green';
-                driveBadge.textContent = 'Configured';
-                driveDetail.textContent = 'Drive API is enabled. Link your Google account in the Android app → Settings → Link Google Drive.';
+                if (data.drive_linked) {
+                    driveBadge.className  = 'badge badge-green';
+                    driveBadge.textContent = 'Linked';
+                    driveDetail.innerHTML = data.drive_email
+                        ? `Authorized on this PC as <strong>${data.drive_email}</strong>. Transactions your phone pushes to Drive are pulled in automatically.`
+                        : 'Google Drive is authorized on this PC. Transactions your phone pushes to Drive are pulled in automatically.';
+                    if (unlinkWrap) unlinkWrap.style.display = 'block';
+                } else if (data.drive_configured) {
+                    driveBadge.className  = 'badge badge-gold';
+                    driveBadge.textContent = 'Not linked';
+                    driveDetail.textContent = 'OAuth client is set up but no Google account is authorized yet on this PC. Drive sync activates the first time the desktop needs it (a sign-in window opens).';
+                    if (unlinkWrap) unlinkWrap.style.display = 'none';
+                } else {
+                    driveBadge.className  = 'badge badge-ash';
+                    driveBadge.textContent = 'Not configured';
+                    driveDetail.textContent = 'Google Drive fallback is optional. LAN sync (QR above) works without it.';
+                    if (unlinkWrap) unlinkWrap.style.display = 'none';
+                }
             }
 
         } catch (e) {
@@ -2028,6 +2049,22 @@
             if (driveBadge) { driveBadge.className = 'badge badge-ash'; driveBadge.textContent = 'Server offline'; }
         } finally {
             if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+        }
+    };
+
+    window.unlinkDrive = async () => {
+        if (!confirm('Delink Google Drive from this desktop? You can re-link later; the next Drive sync will prompt for sign-in.')) return;
+        try {
+            const res = await fetch('/api/drive-unlink', { method: 'POST' });
+            const body = await res.json().catch(() => ({}));
+            if (res.ok) {
+                showToast(body.was_linked ? 'Google Drive delinked.' : 'Drive was not linked.', 'success');
+                loadMobileSyncData(false);
+            } else {
+                showToast('Delink failed: ' + (body.error || res.status), 'error');
+            }
+        } catch (e) {
+            showToast('Delink failed: ' + e.message, 'error');
         }
     };
 
@@ -4697,6 +4734,6 @@ const initCategoryRules = (rawBudgets) => {
         } catch(e) {}
     });
 </script>
-<script src="ai_engine.js?v=10"></script>
+<script src="ai_engine.js?v=11"></script>
 </body>
 </html>

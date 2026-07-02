@@ -56,9 +56,11 @@ findash.log
 *.keystore
 
 # Android build litter
-android app/.gradle/
-android app/.idea/
-android app/.kotlin/
-android app/app/build/
-android app/build/
-android app/local.properties
+
+# Android/Gradle build litter (match anywhere)
+.gradle/
+.kotlin/
+.idea/
+local.properties
+**/app/build/
+**/build/reports/
