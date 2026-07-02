@@ -1480,7 +1480,8 @@
                 <div style="padding:20px;">
                     <p style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">
                         <i class="fas fa-info-circle" style="color:var(--green);margin-right:4px;"></i>
-                        <strong style="color:var(--text);">Monthly Income</strong> = Salary + Mpesa In + Loans & Overdrafts + Refunds
+                        <strong style="color:var(--text);">Budgetable income</strong> = Salary + Mpesa In + Refunds.
+                        Loans, overdrafts and savings withdrawals are money in, but shown separately below and <strong style="color:var(--text);">not</strong> counted as income.
                     </p>
                     <div class="budget-grid" id="money-in-container">
                         <div style="color:var(--text-dim);">Loading…</div>
@@ -3422,22 +3423,36 @@
 
         if (typeof renderLedgerHistory === 'function') renderLedgerHistory();
 
-        // Render Money In cards
+        // Render Money In cards — split into budgetable Income (green, feeds
+        // the budget) and Other inflows (loans/overdrafts/savings draws, muted,
+        // explicitly not counted as income).
         const moneyInContainer = document.getElementById('money-in-container');
         if (moneyInContainer) {
-            const incomeCatsAll = Object.keys(catsByMonth).sort();
-            moneyInContainer.innerHTML = '';
-            incomeCatsAll.forEach(cat => {
-                const amount = catsByMonth[cat] || 0;
-                if (amount === 0) return; // Only show non-zero categories
-                const card = document.createElement('div');
-                card.className = 'budget-card';
-                card.innerHTML = `
+            const activeCats = Object.keys(catsByMonth).filter(c => (catsByMonth[c] || 0) !== 0);
+            const incomeCats = activeCats.filter(c => INCOME_BASIS_CATS.includes(c)).sort();
+            const otherCats  = activeCats.filter(c => !INCOME_BASIS_CATS.includes(c)).sort();
+
+            const mkCard = (cat, color) => `
+                <div class="budget-card">
                     <div style="font-size:13px;font-weight:400;color:var(--text);margin-bottom:4px;">${cat}</div>
-                    <div style="font-size:16px;font-weight:500;font-family:'JetBrains Mono';color:var(--green);">KES ${formatMoney(amount)}</div>
-                `;
-                moneyInContainer.appendChild(card);
-            });
+                    <div style="font-size:16px;font-weight:500;font-family:'JetBrains Mono';color:${color};">KES ${formatMoney(catsByMonth[cat] || 0)}</div>
+                </div>`;
+            const groupLabel = (text, color, extra = '') =>
+                `<div style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:${color};font-weight:500;margin:${extra}"><i class="fas fa-arrow-down-to-line" style="margin-right:5px;"></i>${text}</div>`;
+
+            let html = '';
+            const incomeTotal = incomeCats.reduce((s, c) => s + (catsByMonth[c] || 0), 0);
+            html += groupLabel(`Income · KES ${formatMoney(incomeTotal)}`, 'var(--green)', '0 0 2px');
+            html += incomeCats.length
+                ? incomeCats.map(c => mkCard(c, 'var(--green)')).join('')
+                : `<div style="grid-column:1/-1;font-size:12px;color:var(--text-dim);">No income recorded for this month yet.</div>`;
+
+            if (otherCats.length) {
+                const otherTotal = otherCats.reduce((s, c) => s + (catsByMonth[c] || 0), 0);
+                html += `<div style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim);font-weight:500;margin:12px 0 2px;" title="Loans, overdrafts and savings withdrawals are money in, but not counted as budgetable income."><i class="fas fa-circle-info" style="margin-right:5px;"></i>Other inflows — not counted as income · KES ${formatMoney(otherTotal)}</div>`;
+                html += otherCats.map(c => mkCard(c, 'var(--text-muted)')).join('');
+            }
+            moneyInContainer.innerHTML = html;
         }
 
         const totalPct = getTotalPct();
