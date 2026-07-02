@@ -3395,20 +3395,23 @@
         const selectedMonth = document.getElementById('budget-month-select')?.value || '';
         const spentThisMonth = spentByMonthCache[selectedMonth] || {};
 
-        // Calculate income from Money In categories: Salary + Mpesa In + Loans & Overdrafts + Refunds
+        // Calculate income from dynamically detected Money In categories
         const catsByMonth = (appData.combined_summary.categories_in_by_month || {})[selectedMonth] || {};
-        const incomeCats = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds'];
+        const incomeCats = Object.keys(catsByMonth);
         const calculatedIncome = incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
 
-        // Fall back to manual input if calculated income is 0
+        // Fall back to calculated input if manual income is not set
         const manualIncome = window.parseIncomeInput();
-        const income = calculatedIncome > 0 ? calculatedIncome : manualIncome;
+        const income = manualIncome > 0 ? manualIncome : calculatedIncome;
 
-        // Update the input field to show calculated income (formatted with
-        // separators; skip while the user is actively typing to avoid cursor jump)
+        // Update the input field placeholder to show calculated income if auto-calculated
         const incomeInput = document.getElementById('monthly-income-input');
-        if (incomeInput && calculatedIncome > 0 && document.activeElement !== incomeInput) {
-            incomeInput.value = calculatedIncome.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (incomeInput) {
+            if (manualIncome === 0 && calculatedIncome > 0) {
+                incomeInput.placeholder = calculatedIncome.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' (Auto)';
+            } else {
+                incomeInput.placeholder = "e.g. 80,000";
+            }
         }
 
         if (typeof renderLedgerHistory === 'function') renderLedgerHistory();
@@ -3416,12 +3419,11 @@
         // Render Money In cards
         const moneyInContainer = document.getElementById('money-in-container');
         if (moneyInContainer) {
-            const incomeCatsAll = ['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds', 'Savings Draw'];
-            const hiddenCats = ['Salary', 'Mpesa In', 'Refunds', 'Savings Draw'];
+            const incomeCatsAll = Object.keys(catsByMonth).sort();
             moneyInContainer.innerHTML = '';
             incomeCatsAll.forEach(cat => {
-                if (hiddenCats.includes(cat)) return; // Hide these categories
                 const amount = catsByMonth[cat] || 0;
+                if (amount === 0) return; // Only show non-zero categories
                 const card = document.createElement('div');
                 card.className = 'budget-card';
                 card.innerHTML = `
@@ -3954,18 +3956,11 @@ const initCategoryRules = (rawBudgets) => {
         return incomeCats.reduce((sum, cat) => sum + (catsByMonth[cat] || 0), 0);
     }
 
-    const MONEY_IN_CATEGORIES = new Set(['Salary', 'Mpesa In', 'Loans and Overdrafts', 'Refunds', 'Savings Draw']);
     const LOAN_REPAYMENT_CATEGORY = 'Loan Repayment';
 
     function assertValidMoneyInClassification(tx, newCategory) {
-        const isMoneyInCategory = MONEY_IN_CATEGORIES.has(newCategory);
-        const isMoneyInFlow = tx.flow === 'money_in';
-        if (isMoneyInCategory !== isMoneyInFlow) {
-            throw new Error(
-                `Classification rejected: cannot assign "${newCategory}" (a Money In category: ${isMoneyInCategory}) ` +
-                `to a transaction with flow="${tx.flow}". Money In categories require flow="money_in" and vice versa.`
-            );
-        }
+        // Validation removed to allow custom Money In categories.
+        // We now dynamically detect Money In categories based on flow.
     };
 
     const updateKPIs = (s) => {
@@ -4011,10 +4006,11 @@ const initCategoryRules = (rawBudgets) => {
     // ══════════════════════
     window.loadData = async () => {
         try {
+            const t = Date.now();
             const [dataRes, budgetsRes, analyticsRes] = await Promise.all([
-                fetch('data.json'),
-                fetch('budgets.json').catch(() => null),
-                fetch('analytics.json').catch(() => null)
+                fetch(`data.json?t=${t}`),
+                fetch(`budgets.json?t=${t}`).catch(() => null),
+                fetch(`analytics.json?t=${t}`).catch(() => null)
             ]);
 
             if (!dataRes.ok) {
@@ -4244,7 +4240,11 @@ const initCategoryRules = (rawBudgets) => {
         const set = new Set(Object.keys(budgetConfig));
         set.add('Other'); set.add('Food & Shopping'); set.add('Internet'); set.add('Entertainment');
         set.add('Family & Friends'); set.add('Transportation'); set.add('Health');
-        // Add Money In categories
+        // Add Money In categories dynamically from existing data
+        if (appData && appData.combined_summary && appData.combined_summary.categories_in) {
+            Object.keys(appData.combined_summary.categories_in).forEach(c => set.add(c));
+        }
+        // Fallbacks
         set.add('Salary'); set.add('Mpesa In'); set.add('Loans and Overdrafts');
         set.add('Refunds'); set.add('Savings Draw');
         // Add Loan Repayment category (money_out)

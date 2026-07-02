@@ -317,7 +317,7 @@ def merge_synced_transactions(current_data: dict, incoming: list, source: str = 
 
     def _key(t: dict):
         try:
-            amt = round(float(t.get('amount', 0) or 0), 2)
+            amt = round(parse_amount(str(t.get('amount', 0) or 0)), 2)
         except (TypeError, ValueError):
             amt = 0
         return (t.get('receipt'), t.get('date'), amt, t.get('flow'))
@@ -334,8 +334,8 @@ def merge_synced_transactions(current_data: dict, incoming: list, source: str = 
         withdrawn = raw.get('withdrawn')
         if flow not in ('money_in', 'money_out'):
             try:
-                pi = float(paid_in or 0)
-                wd = float(withdrawn or 0)
+                pi = parse_amount(str(paid_in or 0))
+                wd = parse_amount(str(withdrawn or 0))
             except (TypeError, ValueError):
                 pi = wd = 0
             if pi > 0:
@@ -349,7 +349,7 @@ def merge_synced_transactions(current_data: dict, incoming: list, source: str = 
         if amt_raw in (None, '', 0):
             amt_raw = paid_in if flow == 'money_in' else withdrawn
         try:
-            amount = round(float(amt_raw or 0), 2)
+            amount = round(parse_amount(str(amt_raw or 0)), 2)
         except (TypeError, ValueError):
             return None
         if amount <= 0:
