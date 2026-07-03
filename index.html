@@ -3704,8 +3704,14 @@
         if (!appData.all_transactions) appData.all_transactions = [];
         if (!originalAppData.all_transactions) originalAppData.all_transactions = [];
 
-        appData.all_transactions.unshift(tx);
+        // Add once to the full dataset (source of truth). Only mirror into the
+        // current view when it is a SEPARATE filtered array — in the default
+        // "All years" view appData.all_transactions IS this same array, so a
+        // second unshift would double-count the amount (1000 → 2000).
         originalAppData.all_transactions.unshift(tx);
+        if (appData.all_transactions !== originalAppData.all_transactions) {
+            appData.all_transactions.unshift(tx);
+        }
 
         // Clear the input
         input.value = '';
@@ -3748,8 +3754,12 @@
 
                 const existing = appData.all_transactions.find(t => t.receipt === tx.receipt);
                 if (!existing) {
-                    appData.all_transactions.unshift(tx);
+                    // Add once to the full set; mirror into the view only when it
+                    // is a distinct filtered array (avoids double-count in "All").
                     originalAppData.all_transactions.unshift(tx);
+                    if (appData.all_transactions !== originalAppData.all_transactions) {
+                        appData.all_transactions.unshift(tx);
+                    }
                     scheduleSave();
                 }
             }
@@ -4526,8 +4536,12 @@ const initCategoryRules = (rawBudgets) => {
             return;
         }
         
-        appData.all_transactions.unshift(tx);
+        // Add once to the full dataset; mirror into the view only when it is a
+        // separate filtered array (prevents double-count in "All years" view).
         originalAppData.all_transactions.unshift(tx);
+        if (appData.all_transactions !== originalAppData.all_transactions) {
+            appData.all_transactions.unshift(tx);
+        }
 
         // Clear the form
         dateEl.value = ''; descEl.value = ''; amountEl.value = '';
