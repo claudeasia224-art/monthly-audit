@@ -763,6 +763,32 @@ class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 post_data = self.rfile.read(content_length)
                 payload = json.loads(post_data.decode('utf-8'))
                 data_path = os.path.join(WORK_DIR, 'data.json')
+
+                # Server-side guard against the add-cash double-count bug: a
+                # stale browser tab running old page code can re-save an
+                # in-memory dataset where each manual cash entry appears twice
+                # (identical receipt). Receipts are unique per add, so a repeat
+                # within one payload can only be that bug — drop the extras.
+                def _dedup_manual_cash(lst):
+                    seen, out = set(), []
+                    for t in lst:
+                        if isinstance(t, dict) and t.get('source') == 'manual_cash':
+                            r = t.get('receipt')
+                            if r in seen:
+                                continue
+                            seen.add(r)
+                        out.append(t)
+                    return out
+                if isinstance(payload.get('all_transactions'), list):
+                    n_before = len(payload['all_transactions'])
+                    payload['all_transactions'] = _dedup_manual_cash(payload['all_transactions'])
+                    dropped = n_before - len(payload['all_transactions'])
+                    if dropped:
+                        print(f"[API] save-data: dropped {dropped} duplicated manual_cash rows (stale-tab double-add)")
+                for acc in (payload.get('accounts') or {}).values():
+                    if isinstance(acc, dict) and isinstance(acc.get('transactions'), list):
+                        acc['transactions'] = _dedup_manual_cash(acc['transactions'])
+
                 # Shared helper: retries on OneDrive/AV locks, never leaves temp litter.
                 parse_mpesa._atomic_write_json(payload, data_path)
 
